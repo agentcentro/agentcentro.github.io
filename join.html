@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=description-1">
+  <link rel="stylesheet" href="style.css?v=description-dialog">
 </head>
 <body class="join-page">
   <div class="ambient-lights" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -53,13 +53,21 @@
           <option>Experienced</option>
           <option>Veteran</option>
         </select>
-        <label for="join-description">Why do you wanna join?</label>
-        <textarea id="join-description" rows="4" required></textarea>
         <div class="join-actions">
-          <button class="button secondary large" type="submit">Review terms</button>
+          <button class="button secondary large" type="submit" aria-haspopup="dialog">Continue</button>
           <a class="button secondary large" href="index.html">Back to Prestige</a>
         </div>
       </form>
+      <dialog id="description-dialog" aria-labelledby="description-question">
+        <form id="description-form">
+          <label id="description-question" for="join-description">Why do you wanna join?</label>
+          <textarea id="join-description" rows="4" required autofocus></textarea>
+          <div class="join-actions">
+            <button class="button primary large" type="submit">Review terms</button>
+            <button class="button secondary large" type="button" id="description-back">Back</button>
+          </div>
+        </form>
+      </dialog>
       <form id="join-terms" hidden>
         <p>By joining this clan, you agree not to engage in, promote, or support cheating or exploiting on Roblox. Our clan maintains a strict zero-tolerance policy toward cheating. This policy exists to protect the integrity and reputation of our community, prevent malicious attempts to misrepresent our members, and maintain a fair gaming environment. All allegations of cheating will be evaluated based on credible evidence rather than assumptions or unverified claims.</p>
         <p>Select Confirm if you agree to these terms.</p>
@@ -87,6 +95,6 @@
       </div>
     </div>
   </main>
-  <script src="join.js?v=description-1"></script>
+  <script src="join.js?v=description-dialog"></script>
 </body>
 </html>

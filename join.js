@@ -1,6 +1,7 @@
 const joinTitle = document.querySelector('#join-title');
 const joinCheck = document.querySelector('#join-check');
 const application = document.querySelector('#join-application');
+const descriptionDialog = document.querySelector('#description-dialog');
 const terms = document.querySelector('#join-terms');
 const steps = document.querySelectorAll('.join-progress li');
 const answer = document.querySelector('#check-answer');
@@ -34,6 +35,14 @@ joinCheck.addEventListener('submit', event => {
 application.addEventListener('submit', event => {
   event.preventDefault();
   usernameError.hidden = true;
+  descriptionDialog.showModal();
+});
+
+document.querySelector('#description-back').addEventListener('click', () => descriptionDialog.close());
+
+document.querySelector('#description-form').addEventListener('submit', event => {
+  event.preventDefault();
+  descriptionDialog.close();
   lookupStatus.textContent = '';
   application.hidden = true;
   terms.hidden = false;
