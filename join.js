@@ -37,12 +37,9 @@ application.addEventListener('submit', event => {
 
 terms.addEventListener('submit', event => {
   event.preventDefault();
-  const username = document.querySelector('#roblox-name').value.trim();
-  const level = document.querySelector('#rivals-level').value;
-  const contents = `Prestige clan application\nRoblox username: ${username}\nRoblox Rivals experience: ${level}\n`;
-  const link = document.createElement('a');
-  link.download = 'prestige-clan-application.txt';
-  link.href = URL.createObjectURL(new Blob([contents], { type: 'text/plain;charset=utf-8' }));
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  terms.hidden = true;
+  steps[2].removeAttribute('aria-current');
+  document.querySelector('#join-finished').hidden = false;
+  joinTitle.textContent = 'Terms accepted';
+  joinTitle.focus();
 });
