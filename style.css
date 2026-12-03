@@ -234,6 +234,27 @@ body.menu-open{overflow:hidden}
   color: #edeef7;
 }
 .join-panel { min-width: 0; padding: clamp(26px, 4vw, 56px); }
+.lookup-error { color: #ffb8c3; }
+#lookup-status:empty { display: none; }
+#profile-link {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  background: #0c0c13;
+  border: 1px solid #665084;
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+#profile-avatar { border-radius: 50%; background: #211d2c; }
+#profile-name { display: block; color: #c2bad0; }
+@media (prefers-reduced-motion: no-preference) {
+  #profile-review:not([hidden]) { animation: profile-appear .3s ease-out both; }
+  @keyframes profile-appear {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
 .join-progress {
   display: flex;
   gap: 8px;

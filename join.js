@@ -4,6 +4,12 @@ const application = document.querySelector('#join-application');
 const terms = document.querySelector('#join-terms');
 const steps = document.querySelectorAll('.join-progress li');
 const answer = document.querySelector('#check-answer');
+const usernameInput = document.querySelector('#roblox-name');
+const usernameError = document.querySelector('#username-error');
+const lookupStatus = document.querySelector('#lookup-status');
+const confirmTerms = terms.querySelector('button');
+const profile = document.querySelector('#profile-review');
+const avatar = document.querySelector('#profile-avatar');
 
 const left = 1 + Math.floor(Math.random() * 9);
 const right = 1 + Math.floor(Math.random() * 9);
@@ -27,6 +33,8 @@ joinCheck.addEventListener('submit', event => {
 
 application.addEventListener('submit', event => {
   event.preventDefault();
+  usernameError.hidden = true;
+  lookupStatus.textContent = '';
   application.hidden = true;
   terms.hidden = false;
   steps[1].removeAttribute('aria-current');
@@ -35,11 +43,89 @@ application.addEventListener('submit', event => {
   joinTitle.focus();
 });
 
-terms.addEventListener('submit', event => {
-  event.preventDefault();
+function editUsername(message = '') {
   terms.hidden = true;
+  profile.hidden = true;
+  application.hidden = false;
   steps[2].removeAttribute('aria-current');
+  steps[3].removeAttribute('aria-current');
+  steps[1].setAttribute('aria-current', 'step');
+  joinTitle.textContent = 'Clan application';
+  usernameError.hidden = !message;
+  usernameError.textContent = message;
+  usernameInput.focus();
+  usernameInput.select();
+}
+
+async function loadHeadshot(id) {
+  const url = new URL('https://thumbnails.roproxy.com/v1/users/avatar-headshot');
+  url.search = new URLSearchParams({userIds: id, size: '150x150', format: 'Png'});
+  try {
+    const response = await fetch(url, {signal: AbortSignal.timeout(8000)});
+    if (!response.ok) return;
+    const [headshot] = (await response.json()).data;
+    if (profile.hidden || profile.dataset.id !== String(id) || headshot?.state !== 'Completed') return;
+    const image = new URL(headshot.imageUrl);
+    if (image.protocol === 'https:' && image.hostname.endsWith('.rbxcdn.com')) {
+      avatar.src = image.href;
+      avatar.hidden = false;
+    }
+  } catch {
+    // The profile link and username remain available when a thumbnail is unavailable.
+  }
+}
+
+avatar.addEventListener('error', () => { avatar.hidden = true; });
+
+terms.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (confirmTerms.disabled) return;
+  confirmTerms.disabled = true;
+  lookupStatus.textContent = 'Checking Roblox username…';
+  const username = usernameInput.value.trim();
+  try {
+    const response = await fetch('https://users.roproxy.com/v1/usernames/users', {
+      method: 'POST',
+      // A string body uses text/plain so this public lookup needs no CORS preflight.
+      body: JSON.stringify({usernames: [username], excludeBannedUsers: false}),
+      signal: AbortSignal.timeout(12000)
+    });
+    if (!response.ok) throw new Error('Lookup unavailable');
+    const {data} = await response.json();
+    if (!Array.isArray(data)) throw new Error('Invalid lookup response');
+    if (!data.length) {
+      editUsername(`The Roblox user “${username}” doesn’t exist. Check the username and try again.`);
+      return;
+    }
+    const [user] = data;
+    if (!Number.isSafeInteger(user.id) || user.name.toLowerCase() !== username.toLowerCase()) {
+      throw new Error('Unexpected profile');
+    }
+    document.querySelector('#profile-display').textContent = user.displayName || user.name;
+    document.querySelector('#profile-name').textContent = '@' + user.name;
+    document.querySelector('#profile-link').href = `https://www.roblox.com/users/${user.id}/profile`;
+    avatar.hidden = true;
+    avatar.removeAttribute('src');
+    profile.dataset.id = String(user.id);
+    terms.hidden = true;
+    profile.hidden = false;
+    steps[2].removeAttribute('aria-current');
+    steps[3].setAttribute('aria-current', 'step');
+    joinTitle.textContent = 'Is this you?';
+    joinTitle.focus();
+    loadHeadshot(user.id);
+  } catch {
+    lookupStatus.textContent = 'We couldn’t check Roblox right now. Select Confirm to try again.';
+  } finally {
+    confirmTerms.disabled = false;
+  }
+});
+
+document.querySelector('#profile-no').addEventListener('click', () => editUsername());
+document.querySelector('#profile-yes').addEventListener('click', () => {
+  profile.hidden = true;
+  steps[3].removeAttribute('aria-current');
   document.querySelector('#join-finished').hidden = false;
-  joinTitle.textContent = 'Terms accepted';
+  joinTitle.textContent = 'Profile confirmed';
   joinTitle.focus();
 });

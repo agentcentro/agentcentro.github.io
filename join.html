@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=join-buttons-5">
+  <link rel="stylesheet" href="style.css?v=profile-1">
 </head>
 <body class="join-page">
   <div class="ambient-lights" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -28,6 +28,7 @@
         <li aria-current="step">Verification</li>
         <li>Application</li>
         <li>Terms</li>
+        <li>Profile</li>
       </ol>
       <h1 id="join-title" tabindex="-1">Join the clan</h1>
       <noscript>Enable JavaScript to complete the verification question.</noscript>
@@ -41,6 +42,7 @@
         </div>
       </form>
       <form id="join-application" hidden>
+        <p id="username-error" class="lookup-error" role="alert" hidden></p>
         <label for="roblox-name">What's your Roblox username?</label>
         <input id="roblox-name" placeholder="Roblox username" required pattern=".*\S.*" maxlength="30">
         <label for="rivals-level">How experienced are you in Roblox Rivals?</label>
@@ -59,16 +61,27 @@
       <form id="join-terms" hidden>
         <p>By joining this clan, you agree not to engage in, promote, or support cheating or exploiting on Roblox. Our clan maintains a strict zero-tolerance policy toward cheating. This policy exists to protect the integrity and reputation of our community, prevent malicious attempts to misrepresent our members, and maintain a fair gaming environment. All allegations of cheating will be evaluated based on credible evidence rather than assumptions or unverified claims.</p>
         <p>Select Confirm if you agree to these terms.</p>
+        <p id="lookup-status" role="status"></p>
         <div class="join-actions">
           <button class="button secondary large" type="submit">Confirm</button>
           <a class="button secondary large" href="index.html">Back to Prestige</a>
         </div>
       </form>
+      <section id="profile-review" hidden>
+        <a id="profile-link" target="_blank" rel="noopener noreferrer">
+          <img id="profile-avatar" width="76" height="76" alt="" hidden>
+          <span><strong id="profile-display"></strong><span id="profile-name"></span></span>
+        </a>
+        <div class="join-actions">
+          <button id="profile-yes" class="button secondary large" type="button">Yes</button>
+          <button id="profile-no" class="button secondary large" type="button">No</button>
+        </div>
+      </section>
       <div id="join-finished" hidden>
         <a class="button secondary large" href="index.html">Back to Prestige</a>
       </div>
     </div>
   </main>
-  <script src="join.js?v=terms-confirm-2"></script>
+  <script src="join.js?v=profile-1"></script>
 </body>
 </html>
