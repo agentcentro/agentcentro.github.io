@@ -281,7 +281,7 @@ body.menu-open{overflow:hidden}
 }
 .join-dialog form:not([hidden]) { display: grid; gap: 10px; }
 .join-dialog label { font-size: 15px; line-height: 1.5; font-weight: 600; }
-.join-dialog input:not([type=checkbox]), .join-dialog select, .robot-check {
+.join-dialog input:not([type=checkbox]), .join-dialog select, .join-dialog textarea, .robot-check {
   width: 100%;
   min-width: 0;
   min-height: 49px;
@@ -292,10 +292,11 @@ body.menu-open{overflow:hidden}
   color: inherit;
   font: inherit;
 }
-.join-dialog input + label, .robot-check + label { margin-top: 12px; }
+.join-dialog :is(input,select) + label, .robot-check + label { margin-top: 12px; }
+.join-dialog textarea { resize: vertical; }
 .robot-check { display: flex; align-items: center; gap: 12px; cursor: pointer; }
 .robot-check input { width: 20px; height: 20px; margin: 0; accent-color: #8f65ff; }
-.join-dialog :is(input,select):focus-visible { outline: 2px solid #8acfff; outline-offset: 3px; }
+.join-dialog :is(input,select,textarea):focus-visible { outline: 2px solid #8acfff; outline-offset: 3px; }
 .join-actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 18px; }
 @media (max-width: 520px) {
   .join-actions { grid-template-columns: 1fr; }
