@@ -218,50 +218,27 @@ body.menu-open{overflow:hidden}
   grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
   margin: auto;
   overflow: hidden;
-  background: radial-gradient(ellipse at top left, #305984, transparent 62%),
-              linear-gradient(125deg, #373768, #1d2540 65%, #101425);
+  background: #101425;
   border: 1px solid #8baeff44;
   border-radius: 24px;
   box-shadow: 0 28px 90px #0006;
   color-scheme: dark;
 }
 .join-poster {
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin: 16px;
+  padding: 24px;
+  background: #0c0c13;
+  border: 1px solid #976be3;
+  border-radius: 18px;
 }
-.join-poster::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(#cae5ff36 .8px, transparent 1px);
-  background-size: 5px 5px;
-  mask-image: linear-gradient(125deg, #000, transparent 75%);
-}
-.poster-orbit {
-  position: absolute;
-  width: 130%;
-  aspect-ratio: 1;
-  transform: rotate(-32deg) scaleY(.52);
-  border: 2px solid #c5d9ff40;
-  border-radius: 50%;
-}
-.join-poster::after {
-  content: '';
-  position: absolute;
-  inset: 7% 12% 24%;
-  background: url("assets/prestige-hat.png") center / contain no-repeat;
-  transform: rotate(-12deg);
-  filter: drop-shadow(0 18px 15px #14265166);
-}
+.join-poster img { width: min(55%, 150px); height: auto; }
 .poster-wordmark {
-  position: absolute;
-  bottom: 4%;
-  left: 6%;
-  font: 700 19cqw/1 Inter, Arial, sans-serif;
+  font: 700 clamp(28px, 4vw, 46px)/1 Inter, Arial, sans-serif;
   letter-spacing: -.02em;
   color: #edeef7;
 }
@@ -316,10 +293,8 @@ body.menu-open{overflow:hidden}
 .robot-check:has(input:checked) { border-color: #80bfff; background: #1b2b47; }
 @media (max-width: 760px) {
   .join-dialog { grid-template-columns: 1fr; width: min(36rem, calc(100% - 28px)); }
-  .join-poster { height: clamp(100px, 30vw, 150px); }
-  .join-poster::after { inset: 8% 4% 8% 54%; }
-  .poster-orbit { width: 65%; right: -8%; }
-  .poster-wordmark { left: 5%; bottom: 16%; font-size: 14cqw; }
+  .join-poster { flex-direction: row; padding: 16px; margin-bottom: 0; }
+  .join-poster img { width: 56px; }
   .join-panel { padding: clamp(20px, 5vw, 32px); }
   .join-progress { margin-bottom: 22px; }
 }
