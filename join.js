@@ -123,6 +123,11 @@ terms.addEventListener('submit', async event => {
 
 document.querySelector('#profile-no').addEventListener('click', () => editUsername());
 document.querySelector('#profile-yes').addEventListener('click', () => {
+  const username = usernameInput.value.trim();
+  const level = document.querySelector('#rivals-level').value;
+  const contents = `Prestige clan application\nRoblox username: ${username}\nRoblox Rivals experience: ${level}\n`;
+  document.querySelector('#download-application').href =
+    'data:text/plain;charset=utf-8,' + encodeURIComponent(contents);
   profile.hidden = true;
   steps[3].removeAttribute('aria-current');
   document.querySelector('#join-finished').hidden = false;
