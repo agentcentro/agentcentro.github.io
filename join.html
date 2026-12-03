@@ -9,25 +9,25 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=join-poster-2">
 </head>
 <body class="join-page">
   <div class="ambient-lights" aria-hidden="true"><span></span><span></span><span></span></div>
   <header class="site-header">
     <div class="nav-inner">
-      <a class="brand" href="index.html" aria-label="Prestige home"><img src="assets/prestige-hat.png" alt="">Prestige</a>
+      <a class="brand" href="index.html" aria-label="Prestige home"><img src="assets/prestige-hat.png" width="31" height="31" alt="">Prestige</a>
     </div>
   </header>
   <main class="join-dialog" aria-labelledby="join-title">
     <div class="join-poster" aria-hidden="true">
       <div class="poster-orbit"></div>
-      <img src="assets/prestige-hat.png" alt="">
       <span class="poster-wordmark">Prestige</span>
     </div>
     <div class="join-panel">
       <ol class="join-progress" aria-label="Application progress">
         <li aria-current="step">Verification</li>
         <li>Application</li>
+        <li>Terms</li>
       </ol>
       <h1 id="join-title" tabindex="-1">Join the clan</h1>
       <noscript>Enable JavaScript to complete the verification question.</noscript>
@@ -52,7 +52,15 @@
           <option>Veteran</option>
         </select>
         <div class="join-actions">
-          <button class="button primary large" type="submit">Download application</button>
+          <button class="button primary large" type="submit">Review terms</button>
+          <a class="button secondary large" href="index.html">Back to Prestige</a>
+        </div>
+      </form>
+      <form id="join-terms" hidden>
+        <p>By joining this clan, you agree not to engage in, promote, or support cheating or exploiting on Roblox. Our clan maintains a strict zero-tolerance policy toward cheating. This policy exists to protect the integrity and reputation of our community, prevent malicious attempts to misrepresent our members, and maintain a fair gaming environment. All allegations of cheating will be evaluated based on credible evidence rather than assumptions or unverified claims.</p>
+        <p>Select Confirm if you agree to these terms and want to download your application.</p>
+        <div class="join-actions">
+          <button class="button primary large" type="submit">Confirm</button>
           <a class="button secondary large" href="index.html">Back to Prestige</a>
         </div>
       </form>

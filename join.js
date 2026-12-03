@@ -1,6 +1,8 @@
 const joinTitle = document.querySelector('#join-title');
 const joinCheck = document.querySelector('#join-check');
 const application = document.querySelector('#join-application');
+const terms = document.querySelector('#join-terms');
+const steps = document.querySelectorAll('.join-progress li');
 const answer = document.querySelector('#check-answer');
 
 const left = 1 + Math.floor(Math.random() * 9);
@@ -17,7 +19,6 @@ joinCheck.addEventListener('submit', event => {
   }
   joinCheck.hidden = true;
   application.hidden = false;
-  const steps = document.querySelectorAll('.join-progress li');
   steps[0].removeAttribute('aria-current');
   steps[1].setAttribute('aria-current', 'step');
   joinTitle.textContent = 'Clan application';
@@ -25,6 +26,16 @@ joinCheck.addEventListener('submit', event => {
 });
 
 application.addEventListener('submit', event => {
+  event.preventDefault();
+  application.hidden = true;
+  terms.hidden = false;
+  steps[1].removeAttribute('aria-current');
+  steps[2].setAttribute('aria-current', 'step');
+  joinTitle.textContent = 'Terms of Service';
+  joinTitle.focus();
+});
+
+terms.addEventListener('submit', event => {
   event.preventDefault();
   const username = document.querySelector('#roblox-name').value.trim();
   const level = document.querySelector('#rivals-level').value;
