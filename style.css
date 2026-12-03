@@ -218,7 +218,8 @@ body.menu-open{overflow:hidden}
   grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
   margin: auto;
   overflow: hidden;
-  background: #101425;
+  background: radial-gradient(ellipse at top left, #305984, transparent 62%),
+              linear-gradient(125deg, #373768, #1d2540 65%, #101425);
   border: 1px solid #8baeff44;
   border-radius: 24px;
   box-shadow: 0 28px 90px #0006;
@@ -231,14 +232,12 @@ body.menu-open{overflow:hidden}
   place-items: center;
   overflow: hidden;
   container-type: inline-size;
-  background: radial-gradient(ellipse at 35% 22%, #c5efff, transparent 55%),
-              linear-gradient(150deg, #63c6ff, #9b97ff 55%, #cc95df);
 }
 .join-poster::before {
   content: '';
   position: absolute;
   inset: 0;
-  background-image: radial-gradient(#22357642 .8px, transparent 1px);
+  background-image: radial-gradient(#cae5ff36 .8px, transparent 1px);
   background-size: 5px 5px;
   mask-image: linear-gradient(125deg, #000, transparent 75%);
 }
@@ -247,9 +246,8 @@ body.menu-open{overflow:hidden}
   width: 130%;
   aspect-ratio: 1;
   transform: rotate(-32deg) scaleY(.52);
-  border: 2px solid #fff9;
+  border: 2px solid #c5d9ff40;
   border-radius: 50%;
-  box-shadow: 0 0 0 16px #c5d9ff99, 0 0 0 17px #fff8;
 }
 .join-poster::after {
   content: '';
@@ -263,9 +261,9 @@ body.menu-open{overflow:hidden}
   position: absolute;
   bottom: 4%;
   left: 6%;
-  font: italic 900 21cqw/1 Inter, Arial, sans-serif;
-  letter-spacing: -.085em;
-  color: #181a43;
+  font: 700 19cqw/1 Inter, Arial, sans-serif;
+  letter-spacing: -.02em;
+  color: #edeef7;
 }
 .join-panel { min-width: 0; padding: clamp(26px, 4vw, 56px); }
 .join-progress {
