@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=join-frame-4">
+  <link rel="stylesheet" href="style.css?v=join-buttons-5">
 </head>
 <body class="join-page">
   <div class="ambient-lights" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -36,7 +36,7 @@
         <label for="check-answer" id="check-question">Solve the sum</label>
         <input id="check-answer" placeholder="Your answer" type="text" inputmode="numeric" pattern="[0-9]+" autocomplete="off" required>
         <div class="join-actions">
-          <button class="button primary large" type="submit">Open application</button>
+          <button class="button secondary large" type="submit">Open application</button>
           <a class="button secondary large" href="index.html">Back to Prestige</a>
         </div>
       </form>
@@ -52,7 +52,7 @@
           <option>Veteran</option>
         </select>
         <div class="join-actions">
-          <button class="button primary large" type="submit">Review terms</button>
+          <button class="button secondary large" type="submit">Review terms</button>
           <a class="button secondary large" href="index.html">Back to Prestige</a>
         </div>
       </form>
@@ -60,11 +60,13 @@
         <p>By joining this clan, you agree not to engage in, promote, or support cheating or exploiting on Roblox. Our clan maintains a strict zero-tolerance policy toward cheating. This policy exists to protect the integrity and reputation of our community, prevent malicious attempts to misrepresent our members, and maintain a fair gaming environment. All allegations of cheating will be evaluated based on credible evidence rather than assumptions or unverified claims.</p>
         <p>Select Confirm if you agree to these terms.</p>
         <div class="join-actions">
-          <button class="button primary large" type="submit">Confirm</button>
+          <button class="button secondary large" type="submit">Confirm</button>
           <a class="button secondary large" href="index.html">Back to Prestige</a>
         </div>
       </form>
-      <a id="join-finished" hidden href="index.html">Back to Prestige</a>
+      <div id="join-finished" hidden>
+        <a class="button secondary large" href="index.html">Back to Prestige</a>
+      </div>
     </div>
   </main>
   <script src="join.js?v=terms-confirm-2"></script>

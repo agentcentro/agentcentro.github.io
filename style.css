@@ -203,15 +203,6 @@ body.menu-open{overflow:hidden}
 .join-page .site-header { flex-shrink: 0; background: #080c17d9; }
 .join-page .ambient-lights span:first-child { background: radial-gradient(circle, #249cff, transparent 70%); }
 .join-page .ambient-lights span:last-child { background: radial-gradient(circle, #ff79b9, transparent 70%); }
-.join-actions .button.primary {
-  color: #0d1430;
-  background: linear-gradient(105deg, #8edaff, #afa3ff 75%, #dab1ef);
-  border-color: #c6dbff;
-}
-.join-actions .button.primary:hover { background: linear-gradient(105deg, #b2e6ff, #c7baff 75%, #edc8fb); }
-.join-actions .button.secondary { color: #dce6ff; background: #1a2238; border-color: #637394; }
-.join-actions .button.secondary:hover { background: #26314c; }
-
 .join-dialog {
   width: min(65rem, calc(100% - 40px));
   display: grid;
