@@ -1,7 +1,7 @@
 const joinTitle = document.querySelector('#join-title');
 const joinCheck = document.querySelector('#join-check');
 const application = document.querySelector('#join-application');
-const descriptionDialog = document.querySelector('#description-dialog');
+const descriptionForm = document.querySelector('#description-form');
 const terms = document.querySelector('#join-terms');
 const steps = document.querySelectorAll('.join-progress li');
 const answer = document.querySelector('#check-answer');
@@ -35,16 +35,18 @@ joinCheck.addEventListener('submit', event => {
 application.addEventListener('submit', event => {
   event.preventDefault();
   usernameError.hidden = true;
-  descriptionDialog.showModal();
+  application.hidden = true;
+  descriptionForm.hidden = false;
+  joinTitle.textContent = 'Why do you wanna join?';
+  document.querySelector('#join-description').focus();
 });
 
-document.querySelector('#description-back').addEventListener('click', () => descriptionDialog.close());
+document.querySelector('#description-back').addEventListener('click', () => editUsername());
 
-document.querySelector('#description-form').addEventListener('submit', event => {
+descriptionForm.addEventListener('submit', event => {
   event.preventDefault();
-  descriptionDialog.close();
+  descriptionForm.hidden = true;
   lookupStatus.textContent = '';
-  application.hidden = true;
   terms.hidden = false;
   steps[1].removeAttribute('aria-current');
   steps[2].setAttribute('aria-current', 'step');
@@ -53,6 +55,7 @@ document.querySelector('#description-form').addEventListener('submit', event => 
 });
 
 function editUsername(message = '') {
+  descriptionForm.hidden = true;
   terms.hidden = true;
   profile.hidden = true;
   application.hidden = false;
