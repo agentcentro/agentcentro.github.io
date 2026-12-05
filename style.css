@@ -99,6 +99,11 @@ body::before{content:'';position:fixed;inset:0;z-index:-3;pointer-events:none;ba
 .profile-ring:hover{border-color:#c9a3ff;box-shadow:0 0 0 8px #a46aff12,0 0 75px #9c60ff66,0 0 100px #7542dc33}
 .hero-badge{display:inline-flex;align-items:center;gap:7px;padding:8px 13px;border:1px solid #ffffff19;border-radius:999px;background:linear-gradient(90deg,#a46aff15,#b3a1ff0c,#8158ec12);color:#ddd4ec;font-size:10px;font-weight:700;letter-spacing:1.2px;margin-bottom:22px}
 .hero-badge>span:first-child{font-size:15px;color:#bd91ff;text-shadow:0 0 15px #ac76ff88}
+.orb-scene{position:relative;width:min(430px,100%);height:220px;margin:-2px auto 12px;isolation:isolate;cursor:grab;touch-action:none;user-select:none}
+.orb-scene:active{cursor:grabbing}
+.orb-scene::before{content:'';position:absolute;left:50%;bottom:18px;width:72%;height:30px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(ellipse,#ae70ff99 0%,#7c3aed55 38%,transparent 72%);filter:blur(14px);z-index:-1}
+.orb-scene canvas{display:block;width:100%;height:100%;filter:drop-shadow(0 0 18px #a76cff50)}
+.orb-hint{position:absolute;right:13px;bottom:7px;color:#bda2e6aa;font-size:8px;font-weight:800;letter-spacing:1.5px;pointer-events:none}
 .hero h1{font-family:Inter,Arial,sans-serif;font-weight:900;font-size:clamp(60px,8vw,102px);line-height:.98;letter-spacing:-5px;margin:0 auto 25px}
 .hero h1>span{background:linear-gradient(90deg,#c796ff,#a487fb,#e0c1ff,#a17ce7,#c796ff);background-size:300% 100%;background-clip:text;-webkit-text-fill-color:transparent;animation:violet-flow 9s ease-in-out infinite}
 .hero p{font-size:16px;color:#aaa2b5;line-height:1.8;max-width:600px;margin:auto}
@@ -157,6 +162,8 @@ body.menu-open{overflow:hidden}
 .hero-actions{gap:10px;margin-top:29px}
 .hero .button{width:100%;max-width:260px;font-size:13px;min-height:48px}
 .hero-badge{font-size:9px}
+.orb-scene{height:190px;margin-top:0;margin-bottom:9px}
+.orb-hint{font-size:7px;right:3px}
 .section-wrap{padding:60px 20px 20px}
 .section-heading{margin-bottom:30px}
 .section-heading h2,h2{font-size:32px;letter-spacing:-1.1px}
