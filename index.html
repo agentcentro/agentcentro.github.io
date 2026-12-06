@@ -27,6 +27,14 @@
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="site-header">
     <div class="nav-inner">
+      <button id="ambient-music" class="music-toggle" type="button" aria-label="Ambient music" aria-pressed="true" title="Mute music">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/>
+          <path class="sound-on" d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
+          <path class="sound-off" d="m16 9 6 6m0-6-6 6"/>
+        </svg>
+      </button>
+      <div class="maintenance-banner" role="status"><span>!! Joining the clan currently won't work and is currently under maintenance !!</span></div>
       <button class="menu-toggle" type="button" aria-label="Open navigation" aria-haspopup="dialog" aria-controls="site-menu">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>
       </button>
@@ -85,5 +93,6 @@
   </dialog>
   <script src="content.js"></script>
   <script src="script.js" defer></script>
+  <script src="music.js" defer></script>
 </body>
 </html>
