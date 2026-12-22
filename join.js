@@ -143,29 +143,64 @@ function generateApplicationId() {
   return code.match(/.{4}/g).join('-');
 }
 
+// Public form access key for f3llencentroscape@gmail.com.
+const web3FormsKey = '0ddd3ab8-30e5-4cd4-b126-4898e81bc8bc';
+if (web3FormsKey) {
+  document.querySelector('#submission-notice').textContent =
+    'Confirming emails your profile and application to Prestige via Web3Forms.';
+} else {
+  document.querySelector('#profile-yes').textContent = 'Yes, prepare email';
+}
+
 async function sendApplication(contents, applicationId) {
   const status = document.querySelector('#submission-status');
   const retry = document.querySelector('#submission-retry');
+  const recipient = 'f3llencentroscape@gmail.com';
+  const subject = `Prestige clan application · ${applicationId}`;
+  document.querySelector('#email-application').href =
+    `mailto:${recipient}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(contents)}`;
+  if (!web3FormsKey) {
+    status.textContent = 'Your application is ready. Open the email draft and press Send to submit it.';
+    retry.hidden = false;
+    retry.querySelector('button').hidden = true;
+    return;
+  }
   retry.hidden = true;
   status.textContent = 'Submitting your application… Please keep this page open.';
+  const slow = setTimeout(() => {
+    status.textContent = 'Still waiting for Web3Forms. Keep this page open to avoid submitting twice.';
+  }, 5000);
   try {
-    const response = await fetch('https://formsubmit.co/ajax/f3llencentroscape@gmail.com', {
+    const response = await fetch('https://api.web3forms.com/submit', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({
-        _subject: `Prestige clan application · ${applicationId}`,
+        access_key: web3FormsKey,
+        subject,
+        from_name: 'Prestige Clan',
         message: contents
       }),
-      signal: AbortSignal.timeout(20000)
+      signal: AbortSignal.timeout(30000)
     });
-    const result = await response.json();
-    if (!response.ok || (result.success !== true && result.success !== 'true')) {
-      throw new Error('Submission was not accepted');
+    const result = await response.json().catch(() => null);
+    if (response.ok && (result?.success === true || result?.success === 'true')) {
+      status.textContent = 'Application submitted.';
+      return;
     }
-    status.textContent = 'Application submitted.';
-  } catch {
-    status.textContent = 'We couldn’t confirm submission. Retry or download a copy to keep.';
+    const message = result?.message;
+    if (typeof message === 'string' && message.trim()) {
+      status.textContent = 'Web3Forms reported “' + message.slice(0, 300) + '”';
+    } else {
+      status.textContent = `Web3Forms did not confirm submission (HTTP ${response.status}). Delivery is uncertain.`;
+    }
     retry.hidden = false;
+  } catch (error) {
+    status.textContent = error.name === 'TimeoutError'
+      ? 'Web3Forms took too long to respond. Your application may have arrived. Retrying could send a duplicate.'
+      : 'Connection to Web3Forms failed. Check your internet connection or email your application directly.';
+    retry.hidden = false;
+  } finally {
+    clearTimeout(slow);
   }
 }
 
