@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#030408">
+  <meta name="description" content="Prestige, a Roblox clan and community.">
+  <link rel="icon" href="/assets/prestige-tab-32.png">
+  <title>Prestige</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&amp;display=swap">
+  <style>
+    :root { color-scheme: dark; font-family: Inter, Arial, sans-serif; background: #030408; color: white; }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 85px; }
+    body { margin: 0; }
+    .sky, .petals { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+    .sky {
+      z-index: -1;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(255,105,180,.13), transparent 35%),
+        radial-gradient(circle at 0% 80%, rgba(0,140,255,.10), transparent 35%),
+        radial-gradient(circle at 100% 60%, rgba(255,220,40,.07), transparent 30%), #030408;
+    }
+    .sky span {
+      position: absolute; width: clamp(280px, 45vw, 420px); aspect-ratio: 1;
+      background: radial-gradient(circle, currentColor, transparent 70%);
+      filter: blur(80px); opacity: .24; mix-blend-mode: screen;
+      animation: drift 16s ease-in-out infinite alternate;
+    }
+    .sky span:first-child { color: #ff69b4; left: 28%; top: -12%; }
+    .sky span:nth-child(2) { color: #ffd92f; right: -10%; top: 40%; animation-delay: -9s; }
+    .sky span:last-child { color: #249cff; left: -12%; bottom: 8%; animation-delay: -4s; }
+    @keyframes drift { to { transform: translate(15vw, 12vh) scale(1.2); } }
+    .petals { z-index: 5; }
+    .petals span {
+      position: absolute; top: -20px; width: 12px; height: 9px;
+      border-radius: 85% 15%; background: linear-gradient(135deg, #fff0f7, #ffc4dc 45%, #ff82b5);
+      box-shadow: 0 0 7px #ffa0cda6, 0 0 14px #ff69b447;
+      animation: fall linear infinite;
+    }
+    @keyframes fall {
+      0%, 100% { opacity: 0; }
+      8%, 92% { opacity: .8; }
+      35% { transform: translate(var(--sway), 35vh) rotate(145deg); }
+      68% { transform: translate(calc(-1 * var(--sway)), 70vh) rotate(285deg); }
+      100% { transform: translate(var(--sway), 110vh) rotate(430deg); }
+    }
+    .shell { padding-inline: max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right)); }
+    header {
+      position: fixed; inset: 0 0 auto; z-index: 4;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 10px;
+      min-height: 75px; padding: env(safe-area-inset-top) max(5%, env(safe-area-inset-right)) 0 max(5%, env(safe-area-inset-left));
+      background: rgba(3,4,8,.66); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid rgba(255,255,255,.07);
+    }
+    header a { min-height: 44px; display: inline-flex; align-items: center; }
+    a { color: inherit; text-decoration: none; }
+    a:focus-visible { outline: 3px solid #ff76b8; outline-offset: 4px; }
+    .brand { gap: 8px; font-size: 22px; font-weight: 700; letter-spacing: -.04em; color: #ededf5; }
+    .brand img { width: 30px; height: 30px; object-fit: contain; }
+    nav { display: flex; gap: 30px; color: #aaa; font-size: 14px; font-weight: 600; }
+    nav a { transition: .25s ease; }
+    nav a:hover { color: white; text-shadow: 0 0 15px #ffffff59; }
+    .hero {
+      min-height: 100vh; min-height: 100svh; display: grid; align-content: center; justify-items: center;
+      padding: calc(120px + env(safe-area-inset-top)) 0 80px; text-align: center;
+      background: radial-gradient(ellipse 350px 200px, #ff69b412, #1e96ff0a, transparent 70%);
+      animation: fadeUp 1s ease;
+    }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(24px); } }
+    .logo-ring {
+      width: 125px; height: 125px; padding: 12px; border-radius: 50%; margin-bottom: 25px;
+      border: 3px solid rgba(255,105,180,.75);
+      box-shadow: 0 0 0 8px #ff69b40d, 0 0 55px #ff69b44d, 0 0 90px #1e96ff1f;
+    }
+    .logo-ring img { width: 100%; height: 100%; object-fit: contain; }
+    .tag {
+      margin: 0; color: #ff76b8; font-size: 12px; font-weight: 800; letter-spacing: 2px;
+      text-transform: uppercase; text-shadow: 0 0 15px #ff69b459;
+    }
+    h1 {
+      width: fit-content; margin: 12px auto 25px; font-size: clamp(48px, 8vw, 92px);
+      font-weight: 900; line-height: 1.15; letter-spacing: -5px;
+      background: linear-gradient(90deg, #ff70b5, #ffd92f, #39aaff, #ff70b5) 0 50% / 300% 100%;
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      animation: rainbowFlow 7s ease-in-out infinite;
+    }
+    @keyframes rainbowFlow { 50% { background-position: 100% 50%; } }
+    p { color: #999; line-height: 1.7; margin: 0; }
+    .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 35px; }
+    .button {
+      display: inline-flex; align-items: center; justify-content: center; padding: 14px 21px;
+      border-radius: 11px; font-size: 14px; font-weight: 700; transition: .3s ease;
+    }
+    .button:hover { transform: translateY(-3px); }
+    .primary { background: white; color: black; }
+    .primary:hover { box-shadow: 0 15px 35px #ffffff1f; }
+    .secondary { background: #ffffff0d; border: 1px solid #ffffff17; }
+    .secondary:hover { background: linear-gradient(90deg, #ff69b41a, #1e96ff14); border-color: #ffffff29; }
+    .cards { display: grid; gap: 20px; max-width: 1100px; margin: 0 auto 64px; }
+    .card {
+      --accent: #ff69b4b3; position: relative; overflow: hidden; padding: 25px; min-height: 145px;
+      background: #ffffff09; border: 1px solid #ffffff12; border-radius: 16px; transition: .3s ease;
+    }
+    .card + .card { --accent: #39aaffb3; }
+    .card::before {
+      content: ""; position: absolute; width: 180px; height: 180px; right: -70px; bottom: -90px;
+      background: radial-gradient(circle, var(--accent), transparent 70%);
+      filter: blur(45px); opacity: 0; transition: opacity .45s ease;
+    }
+    .card:hover { transform: translateY(-7px); border-color: var(--accent); background: #ffffff0e; }
+    .card:hover::before { opacity: .42; }
+    .card h2 { margin: 0 0 8px; font-size: 19px; }
+    footer { border-top: 1px solid #ffffff0f; color: #999; font-size: 12px; padding: 35px 0 max(35px, env(safe-area-inset-bottom)); text-align: center; }
+    @media (max-width: 520px) {
+      .brand { font-size: 20px; }
+      nav { gap: 12px; font-size: 13px; }
+      h1 { letter-spacing: -3px; }
+      .button { padding-inline: 14px; }
+    }
+    @media (min-width: 42rem) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (orientation: landscape) and (min-width: 36rem) and (max-height: 34rem) {
+      .hero { grid-template-columns: 125px minmax(0, 1fr); align-items: center; gap: 1.4rem; max-width: 44rem;
+        margin: auto; padding: calc(95px + env(safe-area-inset-top)) 0 20px; text-align: left; justify-items: start; }
+      .logo-ring { margin: 0; justify-self: center; }
+      .actions { margin-top: 15px; justify-content: flex-start; }
+      h1 { margin: 5px 0 10px; letter-spacing: -3px; font-size: clamp(2.55rem, 8vw, 4rem); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { animation: none; transition: none; }
+      .petals { display: none; }
+    }
+    @media (forced-colors: active) { h1 { color: CanvasText; } }
+  </style>
+</head>
+<body>
+  <div class="sky" aria-hidden="true"><span></span><span></span><span></span></div>
+  <div class="petals" aria-hidden="true"></div>
+  <div class="shell">
+    <header>
+      <a class="brand" href="#top"><img src="/assets/prestige-hat.png" alt="" width="32" height="32">Prestige</a>
+      <nav aria-label="App navigation"><a href="#clan">The Clan</a><a href="/">Main Site</a></nav>
+    </header>
+    <main id="top">
+      <section class="hero" aria-labelledby="title">
+        <div class="logo-ring"><img src="/assets/prestige-hat.png" alt="" width="120" height="120"></div>
+        <div>
+          <p class="tag">Roblox Community</p>
+          <h1 id="title">Prestige</h1>
+          <p>A Roblox clan built out of passion.</p>
+          <div class="actions">
+            <a class="button primary" href="#clan">About the Clan</a>
+            <a class="button secondary" href="/">Visit Main Site</a>
+          </div>
+        </div>
+      </section>
+      <div class="cards" id="clan">
+        <section class="card"><h2>The Clan</h2><p>Prestige is a community for Roblox players who care about fair play.</p></section>
+        <section class="card"><h2>Joining Prestige</h2><p>Joining is currently under maintenance. Check the main site for updates.</p></section>
+      </div>
+    </main>
+    <footer>Prestige &middot; Unofficial Roblox community</footer>
+  </div>
+  <script>
+    const petals = document.querySelector('.petals');
+    for (let i = 0; i < 15; i++) {
+      const petal = document.createElement('span');
+      petal.style.left = Math.random() * 100 + '%';
+      petal.style.scale = 0.55 + Math.random() * 0.8;
+      petal.style.setProperty('--sway', (Math.random() * 18 - 9) + 'vw');
+      petal.style.animationDuration = (7 + Math.random() * 6) + 's';
+      petal.style.animationDelay = -i * 0.65 + 's';
+      petals.appendChild(petal);
+    }
+  </script>
+</body>
+</html>

@@ -341,7 +341,19 @@ body.menu-open{overflow:hidden}
 .join-dialog .join-actions .button { color: #ded8e8; background: #211e28; border: 1px solid #403848; padding-inline: 14px; }
 .join-dialog .join-actions .button:first-child { color: #21132f; background: #cca8ff; border-color: #d9bdff; }
 .join-dialog .join-actions .button:hover { filter: brightness(1.12); }
-#join-terms p { line-height: 1.65; color: #d2cbdc; }
+#join-terms p, #join-finished p { line-height: 1.65; color: #d2cbdc; }
+#application-id {
+  display: block;
+  margin-top: 14px;
+  padding: 16px 6px;
+  border: 1px solid #594276;
+  border-radius: 12px;
+  background: #1c1528;
+  color: #d9bdff;
+  font: 700 clamp(15px, 4vw, 21px) monospace;
+  text-align: center;
+  user-select: all;
+}
 .join-actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 18px; }
 @media (max-width: 520px) {
   .join-actions { grid-template-columns: 1fr; }

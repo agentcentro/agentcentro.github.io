@@ -133,12 +133,52 @@ terms.addEventListener('submit', async event => {
   }
 });
 
+function generateApplicationId() {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code;
+  do {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    code = Array.from(bytes, byte => alphabet[byte % alphabet.length]).join('');
+  } while (!/[A-Z]/.test(code) || !/[0-9]/.test(code));
+  return code.match(/.{4}/g).join('-');
+}
+
+async function sendApplication(contents, applicationId) {
+  const status = document.querySelector('#submission-status');
+  const retry = document.querySelector('#submission-retry');
+  retry.hidden = true;
+  status.textContent = 'Submitting your application… Please keep this page open.';
+  try {
+    const response = await fetch('https://formsubmit.co/ajax/f3llencentroscape@gmail.com', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        _subject: `Prestige clan application · ${applicationId}`,
+        message: contents
+      }),
+      signal: AbortSignal.timeout(20000)
+    });
+    const result = await response.json();
+    if (!response.ok || (result.success !== true && result.success !== 'true')) {
+      throw new Error('Submission was not accepted');
+    }
+    status.textContent = 'Application submitted.';
+  } catch {
+    status.textContent = 'We couldn’t confirm submission. Retry or download a copy to keep.';
+    retry.hidden = false;
+  }
+}
+
 document.querySelector('#profile-no').addEventListener('click', () => editUsername());
 document.querySelector('#profile-yes').addEventListener('click', () => {
+  if (profile.hidden) return;
+  const applicationId = generateApplicationId();
+  document.querySelector('#application-id').textContent = applicationId;
   const username = usernameInput.value.trim();
   const level = document.querySelector('#rivals-level').value;
   const description = document.querySelector('#join-description').value;
-  const contents = `Prestige clan application\nRoblox username: ${username}\nRoblox Rivals experience: ${level}\nDescription: ${description}\n`;
+  const profileUrl = document.querySelector('#profile-link').href;
+  const contents = `Prestige clan application\nPrestige ID: ${applicationId}\nRoblox username: ${username}\nRoblox profile: ${profileUrl}\nRoblox Rivals experience: ${level}\nDescription: ${description}\n`;
   document.querySelector('#download-application').href =
     'data:text/plain;charset=utf-8,' + encodeURIComponent(contents);
   profile.hidden = true;
@@ -146,4 +186,6 @@ document.querySelector('#profile-yes').addEventListener('click', () => {
   document.querySelector('#join-finished').hidden = false;
   joinTitle.textContent = 'Profile confirmed';
   joinTitle.focus();
+  document.querySelector('#submission-retry button').onclick = () => sendApplication(contents, applicationId);
+  sendApplication(contents, applicationId);
 });

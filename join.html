@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=clan-card">
+  <link rel="stylesheet" href="style.css?v=application-id">
 </head>
 <body class="join-page">
   <header class="site-header">
@@ -81,11 +81,18 @@
           <span><strong id="profile-display"></strong><span id="profile-name"></span></span>
         </a>
         <div class="join-actions">
-          <button id="profile-yes" class="button secondary large" type="button">Yes</button>
+          <button id="profile-yes" class="button secondary large" type="button">Yes, submit</button>
           <button id="profile-no" class="button secondary large" type="button">No</button>
         </div>
+        <p>Confirming emails your profile and application to Prestige via FormSubmit.</p>
       </section>
       <div id="join-finished" hidden>
+        <p>This is your id, this will define who you are to the prestige database giving description of your profile</p>
+        <code id="application-id"></code>
+        <p id="submission-status" role="status"></p>
+        <div id="submission-retry" hidden>
+          <button class="button secondary large" type="button">Retry submission</button>
+        </div>
         <div class="join-actions">
           <a id="download-application" class="button primary large" download="prestige-clan-application.txt">Download application</a>
           <a class="button secondary large" href="index.html">Back to Prestige</a>
@@ -93,6 +100,6 @@
       </div>
     </div>
   </main>
-  <script src="join.js?v=application-steps"></script>
+  <script src="join.js?v=application-email"></script>
 </body>
 </html>
