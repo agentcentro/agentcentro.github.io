@@ -302,8 +302,6 @@ document.querySelector('#profile-yes').addEventListener('click', () => {
   const description = document.querySelector('#join-description').value;
   const profileUrl = document.querySelector('#profile-link').href;
   const contents = `Prestige clan application\nPrestige ID: ${applicationId}\nRoblox username: ${username}\nRoblox profile: ${profileUrl}\nRoblox Rivals experience: ${level}\nDescription: ${description}\n`;
-  document.querySelector('#download-application').href =
-    'data:text/plain;charset=utf-8,' + encodeURIComponent(contents);
   profile.hidden = true;
   steps[3].removeAttribute('aria-current');
   document.querySelector('#join-finished').hidden = false;

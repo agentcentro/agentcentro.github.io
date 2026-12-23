@@ -264,14 +264,6 @@ html:has(.join-page), .join-page { background: #000; }
   transform: translate(-50%, -50%) rotate(-7deg);
   filter: drop-shadow(0 19px 18px #10071099);
 }
-.poster-wordmark {
-  font-size: clamp(46px, 5vw, 60px);
-  font-weight: 800;
-  letter-spacing: -.055em;
-  line-height: 1;
-  margin: -8px 0 32px;
-}
-.poster-wordmark::after { content: "."; color: var(--pink); }
 .join-panel { min-width: 0; padding: clamp(28px, 4vw, 54px); }
 .join-progress {
   display: flex;
@@ -359,7 +351,6 @@ html:has(.join-page), .join-page { background: #000; }
   .join-dialog { grid-template-columns: minmax(0, 1fr); width: min(34rem, calc(100% - 28px)); }
   .join-poster { border-radius: 17px 17px 0 0; flex-direction: row; gap: 6px; padding: 6px; border: none; }
   .poster-art { width: 128px; }
-  .poster-wordmark { font-size: 34px; margin: 0; }
   .join-panel { padding: clamp(18px, 5vw, 32px); }
   .join-progress { margin-bottom: 22px; gap: 6px; }
   .join-progress li { font-size: clamp(11px, 3vw, 13px); }
