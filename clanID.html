@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Clan IDs | Prestige</title>
+  <link rel="icon" href="assets/prestige-tab-32.png">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="id-list.css">
+</head>
+<body>
+  <main>
+    <a class="button secondary" href="index.html#home">← Back to Prestige</a>
+    <span class="eyebrow">PRESTIGE</span>
+    <h1>Clan IDs</h1>
+    <p>IDs of current Prestige clan members.</p>
+    <button class="button primary" id="copy-all" hidden>Copy all IDs</button>
+    <p role="status">No member IDs are listed yet.</p>
+    <ul aria-label="Clan IDs" hidden></ul>
+  </main>
+
+  <!-- One member per line: CLAN-ID | RobloxUsername -->
+  <script type="text/plain" id="ids" data-profiles>
+  SBZD-M2WY-9LC4-HPBY | SavageJosue123
+  </script>
+  <script src="id-list.js"></script>
+</body>
+</html>

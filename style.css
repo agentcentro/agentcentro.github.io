@@ -108,6 +108,7 @@ body::before{content:'';position:fixed;inset:0;z-index:-3;pointer-events:none;ba
 .hero h1>span{background:linear-gradient(90deg,#c796ff,#a487fb,#e0c1ff,#a17ce7,#c796ff);background-size:300% 100%;background-clip:text;-webkit-text-fill-color:transparent;animation:violet-flow 9s ease-in-out infinite}
 .hero p{font-size:16px;color:#aaa2b5;line-height:1.8;max-width:600px;margin:auto}
 .hero-actions{margin-top:32px;flex-wrap:wrap;gap:12px}
+.id-links{display:flex;flex-wrap:wrap;justify-content:center;gap:inherit;flex-basis:100%}
 :is(.hero,.join-actions) .primary{background:#f5f0ff;color:#181020;border:1px solid #fff4;box-shadow:0 5px 30px #c495ff0c}
 :is(.hero,.join-actions) .primary:hover{background:#fff;box-shadow:0 15px 35px #c59bff20}
 .secondary{background:#ffffff0b;color:#e6dfee;border:1px solid #ffffff17}

@@ -1,0 +1,18 @@
+main { width: min(680px, 90%); margin: 3rem auto; }
+.eyebrow { margin-top: 4rem; }
+h1 { font-size: clamp(2rem, 7vw, 3.5rem); font-weight: 800; }
+p { margin: 1rem 0; color: #c2bbd4; line-height: 1.6; }
+ul { list-style: none; padding: 0; border: 1px solid var(--line); border-radius: 16px; background: #ffffff06; }
+li { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: .75rem 1rem; }
+li + li { border-top: 1px solid var(--line); }
+li a { display: flex; align-items: center; gap: .75rem; flex: 1 1 240px; color: #c6a7ff; font-weight: 600; overflow-wrap: anywhere; }
+li a img { flex: none; border-radius: 50%; background: #33264e; border: 1px solid #c6a7ff55; }
+li a:hover { text-decoration: underline; }
+li button { margin-left: auto; }
+code { flex: 1 0 auto; max-width: 100%; font-size: 1rem; overflow-wrap: anywhere; user-select: all; }
+@media (max-width: 640px) {
+  li a { flex-basis: 100%; }
+  li:has(a) code { flex: 1 1 0; min-width: 0; }
+  li:has(a) button { padding-inline: .75rem; }
+}
+[hidden] { display: none; }
