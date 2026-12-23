@@ -32,8 +32,96 @@ joinCheck.addEventListener('submit', event => {
   document.querySelector('#roblox-name').focus();
 });
 
+const level = document.querySelector('#rivals-level');
+const levelList = document.querySelector('#level-list');
+const levelError = document.querySelector('#level-error');
+const options = [...levelList.children];
+let activeIndex = 0;
+
+function highlightLevel(index) {
+  activeIndex = Math.max(0, Math.min(index, options.length - 1));
+  options.forEach((option, i) => option.classList.toggle('active', i === activeIndex));
+  const active = options[activeIndex];
+  level.setAttribute('aria-activedescendant', active.id);
+  active.scrollIntoView({block: 'nearest'});
+}
+
+function positionLevels() {
+  if (levelList.hidden) return;
+  const rect = level.getBoundingClientRect();
+  const below = window.innerHeight - rect.bottom;
+  const above = below < levelList.scrollHeight + 20 && rect.top > below;
+  levelList.classList.toggle('above', above);
+  levelList.style.maxHeight = Math.max(100, (above ? rect.top : below) - 20) + 'px';
+}
+
+function openLevels(index = options.findIndex(option => option.textContent === level.value)) {
+  level.focus();
+  levelList.hidden = false;
+  level.setAttribute('aria-expanded', 'true');
+  positionLevels();
+  highlightLevel(index);
+}
+
+function closeLevels() {
+  levelList.hidden = true;
+  level.setAttribute('aria-expanded', 'false');
+  level.removeAttribute('aria-activedescendant');
+}
+
+function chooseLevel(index) {
+  options.forEach((option, i) => option.setAttribute('aria-selected', i === index));
+  level.value = options[index].textContent;
+  document.querySelector('#level-value').textContent = level.value;
+  level.style.setProperty('--rank', index + 1);
+  level.removeAttribute('aria-invalid');
+  levelError.hidden = true;
+  closeLevels();
+  level.focus();
+}
+
+options.forEach((option, index) => {
+  option.id = 'level-' + index;
+  option.style.setProperty('--rank', index + 1);
+  option.addEventListener('pointermove', () => {
+    if (index !== activeIndex) highlightLevel(index);
+  });
+  option.addEventListener('click', () => chooseLevel(index));
+});
+levelList.addEventListener('mousedown', event => event.preventDefault());
+level.addEventListener('click', () => levelList.hidden ? openLevels() : closeLevels());
+level.addEventListener('blur', closeLevels);
+document.addEventListener('pointerdown', event => {
+  if (!levelList.hidden && !level.parentElement.contains(event.target)) closeLevels();
+});
+window.addEventListener('resize', positionLevels);
+level.addEventListener('keydown', event => {
+  const {key} = event;
+  if (key === 'Escape' && !levelList.hidden) closeLevels();
+  else if (key === 'Enter' || key === ' ') {
+    if (levelList.hidden) openLevels();
+    else chooseLevel(activeIndex);
+  } else if (key === 'ArrowDown' || key === 'ArrowUp') {
+    if (levelList.hidden) openLevels();
+    else highlightLevel(activeIndex + (key === 'ArrowDown' ? 1 : -1));
+  } else if (key === 'Home' || key === 'End') {
+    openLevels(key === 'Home' ? 0 : options.length - 1);
+  } else if (/^[a-z]$/i.test(key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    const index = options.findIndex(option => option.textContent.toLowerCase().startsWith(key.toLowerCase()));
+    if (index < 0) return;
+    openLevels(index);
+  } else return;
+  event.preventDefault();
+});
+
 application.addEventListener('submit', event => {
   event.preventDefault();
+  if (!level.value) {
+    levelError.hidden = false;
+    level.setAttribute('aria-invalid', 'true');
+    level.focus();
+    return;
+  }
   usernameError.hidden = true;
   application.hidden = true;
   descriptionForm.hidden = false;

@@ -5,22 +5,46 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Join the clan | Prestige</title>
   <link rel="icon" href="assets/prestige-tab-32.png">
-  <meta name="theme-color" content="#030408">
+  <meta name="theme-color" content="#000000">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=application-id">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=level-picker">
 </head>
 <body class="join-page">
   <header class="site-header">
     <div class="nav-inner">
       <a class="brand" href="index.html" aria-label="Prestige home"><img src="assets/prestige-hat.png" width="31" height="31" alt="">Prestige</a>
-      <span class="nav-location">Clan application</span>
+      <span class="nav-location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H5v16h14V5h-4M9 3h6v4H9zM9 14l2 2 4-5"/></svg>
+        Clan application
+      </span>
     </div>
   </header>
   <main class="join-dialog" aria-labelledby="join-title">
     <div class="join-poster" aria-hidden="true">
-      <img src="assets/prestige-hat.png" alt="">
+      <div class="poster-art">
+        <svg viewBox="0 0 400 320" fill="none">
+          <defs>
+            <path id="spark" d="M0-12Q1-1 10 0Q1 1 0 12Q-1 1-10 0Q-1-1 0-12" fill="currentColor"/>
+          </defs>
+          <g stroke="currentColor" stroke-opacity=".34" transform="rotate(-24 200 160)">
+            <ellipse cx="200" cy="160" rx="187" ry="68"/>
+            <ellipse cx="200" cy="160" rx="213" ry="84" stroke-opacity=".15"/>
+          </g>
+          <use href="#spark" x="67" y="99"/>
+          <use href="#spark" x="327" y="63"/>
+          <use href="#spark" x="295" y="243"/>
+          <g transform="scale(.5)" color="white">
+            <use href="#spark" x="188" y="167"/>
+            <use href="#spark" x="564" y="521"/>
+            <use href="#spark" x="405" y="69"/>
+            <use href="#spark" x="100" y="441"/>
+            <use href="#spark" x="718" y="312"/>
+          </g>
+        </svg>
+        <img src="assets/prestige-hat.png" alt="">
+      </div>
       <span class="poster-wordmark">Prestige</span>
     </div>
     <div class="join-panel">
@@ -30,31 +54,49 @@
         <li>Terms</li>
         <li>Profile</li>
       </ol>
-      <h1 id="join-title" tabindex="-1">Join the clan</h1>
+      <h1 id="join-title" tabindex="-1">Join the <span>clan</span></h1>
       <noscript>Enable JavaScript to complete the verification question.</noscript>
       <form id="join-check">
-        <label class="robot-check"><input type="checkbox" required> I'm not a robot</label>
+        <label class="robot-check"><input type="checkbox" required> I'm not a robot
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6zM8 12l3 3 5-6"/></svg>
+        </label>
         <label for="check-answer" id="check-question">Solve the sum</label>
         <input id="check-answer" placeholder="Your answer" type="text" inputmode="numeric" pattern="[0-9]+" autocomplete="off" required>
         <div class="join-actions">
-          <button class="button secondary large" type="submit">Open application</button>
+          <button class="button secondary large" type="submit">Open application
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+          </button>
           <a class="button secondary large" href="index.html">Back to Prestige</a>
         </div>
       </form>
       <form id="join-application" hidden>
         <p id="username-error" class="lookup-error" role="alert" hidden></p>
-        <label for="roblox-name">What's your Roblox username?</label>
-        <input id="roblox-name" placeholder="Roblox username" required pattern=".*\S.*" maxlength="30">
-        <label for="rivals-level">How experienced are you in Roblox Rivals?</label>
-        <select id="rivals-level" required>
-          <option value="" disabled selected>Choose your experience level</option>
-          <option>Unexperienced</option>
-          <option>Average</option>
-          <option>Experienced</option>
-          <option>Veteran</option>
-        </select>
+        <label for="roblox-name">Roblox username</label>
+        <div class="username-field">
+          <span aria-hidden="true">@</span>
+          <input id="roblox-name" placeholder="Enter your username" required pattern=".*\S.*" maxlength="30">
+        </div>
+        <label id="level-label" for="rivals-level">Roblox Rivals experience</label>
+        <div class="level-picker">
+          <button id="rivals-level" type="button" role="combobox" aria-required="true"
+                  aria-expanded="false" aria-controls="level-list" aria-labelledby="level-label"
+                  aria-describedby="level-error">
+            <span class="level-meter" aria-hidden="true"></span>
+            <span id="level-value">Choose your experience level</span>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
+          </button>
+          <ul id="level-list" role="listbox" aria-labelledby="level-label" hidden>
+            <li role="option" aria-selected="false">Unexperienced</li>
+            <li role="option" aria-selected="false">Average</li>
+            <li role="option" aria-selected="false">Experienced</li>
+            <li role="option" aria-selected="false">Veteran</li>
+          </ul>
+        </div>
+        <p id="level-error" class="lookup-error" role="alert" hidden>Choose an experience level to continue.</p>
         <div class="join-actions">
-          <button class="button secondary large" type="submit">Next</button>
+          <button class="button secondary large" type="submit">Next
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+          </button>
           <a class="button secondary large" href="index.html">Back to Prestige</a>
         </div>
       </form>
@@ -101,6 +143,6 @@
       </div>
     </div>
   </main>
-  <script src="join.js?v=web3forms-1"></script>
+  <script src="join.js?v=level-picker"></script>
 </body>
 </html>
