@@ -133,6 +133,8 @@ document.querySelector('#description-back').addEventListener('click', () => edit
 
 descriptionForm.addEventListener('submit', event => {
   event.preventDefault();
+  const description = document.querySelector('#join-description');
+  if (!description.value.trim()) { description.value = ''; description.reportValidity(); return; }
   descriptionForm.hidden = true;
   lookupStatus.textContent = '';
   terms.hidden = false;
@@ -205,6 +207,7 @@ terms.addEventListener('submit', async event => {
     document.querySelector('#profile-name').textContent = '@' + user.name;
     document.querySelector('#profile-link').href = `https://www.roblox.com/users/${user.id}/profile`;
     avatar.hidden = true;
+    profile.dataset.username = user.name;
     avatar.removeAttribute('src');
     profile.dataset.id = String(user.id);
     terms.hidden = true;
@@ -221,21 +224,11 @@ terms.addEventListener('submit', async event => {
   }
 });
 
-function generateApplicationId() {
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let code;
-  do {
-    const bytes = crypto.getRandomValues(new Uint8Array(16));
-    code = Array.from(bytes, byte => alphabet[byte % alphabet.length]).join('');
-  } while (!/[A-Z]/.test(code) || !/[0-9]/.test(code));
-  return code.match(/.{4}/g).join('-');
-}
-
 // Public form access key for f3llencentroscape@gmail.com.
 const web3FormsKey = '0ddd3ab8-30e5-4cd4-b126-4898e81bc8bc';
 if (web3FormsKey) {
   document.querySelector('#submission-notice').textContent =
-    'Confirming emails your profile and application to Prestige via Web3Forms.';
+    'Web3Forms emails your application to Prestige for review. If approved, your Roblox username and clan ID will appear publicly on Clan IDs.';
 } else {
   document.querySelector('#profile-yes').textContent = 'Yes, prepare email';
 }
@@ -243,10 +236,8 @@ if (web3FormsKey) {
 async function sendApplication(contents, applicationId) {
   const status = document.querySelector('#submission-status');
   const retry = document.querySelector('#submission-retry');
-  const recipient = 'f3llencentroscape@gmail.com';
   const subject = `Prestige clan application · ${applicationId}`;
-  document.querySelector('#email-application').href =
-    `mailto:${recipient}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(contents)}`;
+  document.querySelector('#email-application').href = emailDraft(contents,applicationId);
   if (!web3FormsKey) {
     status.textContent = 'Your application is ready. Open the email draft and press Send to submit it.';
     retry.hidden = false;
@@ -272,7 +263,8 @@ async function sendApplication(contents, applicationId) {
     });
     const result = await response.json().catch(() => null);
     if (response.ok && (result?.success === true || result?.success === 'true')) {
-      status.textContent = 'Application submitted.';
+      localStorage.setItem('prestige.sent.' + applicationId,'yes');
+      status.textContent = 'Application received. Your signup is pending approval.';
       return;
     }
     const message = result?.message;
@@ -293,20 +285,73 @@ async function sendApplication(contents, applicationId) {
 }
 
 document.querySelector('#profile-no').addEventListener('click', () => editUsername());
-document.querySelector('#profile-yes').addEventListener('click', () => {
-  if (profile.hidden) return;
-  const applicationId = generateApplicationId();
-  document.querySelector('#application-id').textContent = applicationId;
-  const username = usernameInput.value.trim();
-  const level = document.querySelector('#rivals-level').value;
+
+const checking = document.querySelector('#checking');
+const submitProfile = document.querySelector('#profile-yes');
+const passwordField = document.querySelector('#new-password');
+
+function showPending(id) {
+  document.querySelectorAll('.join-panel form, .join-progress').forEach(el => el.hidden = true);
+  checking.hidden = true;
+  passwordField.value = '';
+  document.querySelector('#application-id').textContent = id;
+  document.querySelector('#join-finished').hidden = false;
+  joinTitle.textContent = 'Pending approval';
+  document.querySelector('#submission-status').textContent =
+    'You can sign in to check your status. You can apply again once this application is approved.';
+  joinTitle.focus();
+}
+
+async function checkPending() {
+  try {
+    const result = await pendingReceipt();
+    if (result.pending) {
+      showPending(result.id);
+      if (result.offline) joinTitle.textContent = 'Approval status unavailable';
+      if (!localStorage.getItem('prestige.sent.' + result.id)) {
+        document.querySelector('#submission-status').textContent = 'Email delivery was not confirmed. Sign in to reopen your email draft if needed.';
+      }
+      return;
+    }
+    checking.hidden = true;
+    joinCheck.hidden = false;
+  } catch (error) {
+    checking.textContent = error.message + ' Reload to try again.';
+    const home = document.createElement('a');
+    home.href = 'index.html';
+    home.textContent = ' Back to Prestige';
+    checking.append(home);
+  }
+}
+checkPending();
+window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
+
+profile.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (profile.hidden || submitProfile.disabled) return;
+  const warning = document.querySelector('#register-error');
+  if (new TextEncoder().encode(passwordField.value).length > 72) {
+    warning.textContent = 'Use a shorter password (maximum 72 bytes).';
+    return;
+  }
+  const username = profile.dataset.username;
   const description = document.querySelector('#join-description').value;
   const profileUrl = document.querySelector('#profile-link').href;
-  const contents = `Prestige clan application\nPrestige ID: ${applicationId}\nRoblox username: ${username}\nRoblox profile: ${profileUrl}\nRoblox Rivals experience: ${level}\nDescription: ${description}\n`;
-  profile.hidden = true;
-  steps[3].removeAttribute('aria-current');
-  document.querySelector('#join-finished').hidden = false;
-  joinTitle.textContent = 'Profile confirmed';
-  joinTitle.focus();
-  document.querySelector('#submission-retry button').onclick = () => sendApplication(contents, applicationId);
-  sendApplication(contents, applicationId);
+  const back = document.querySelector('#profile-no');
+  submitProfile.disabled = back.disabled = true;
+  warning.textContent = 'Saving your application…';
+  try {
+    const result = await registerReceipt({
+      username,profile:profileUrl,experience:level.value,description,password:passwordField.value});
+    showPending(result.id);
+    if (!result.created) return;
+    const applicationId = result.id;
+    const contents = applicationMessage({id:applicationId,username,profile:profileUrl,experience:level.value,description});
+    document.querySelector('#submission-retry button').onclick = () => sendApplication(contents, applicationId);
+    await sendApplication(contents, applicationId);
+  } catch (error) {
+    warning.textContent = 'Could not save your receipt. Enable browser storage and use a secure connection.';
+  } finally {
+    submitProfile.disabled = back.disabled = false;
+  }
 });

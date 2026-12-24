@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Join the clan | Prestige</title>
+  <title>Clan signup | Prestige</title>
   <link rel="icon" href="assets/prestige-tab-32.png">
   <meta name="theme-color" content="#000000">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -55,7 +55,8 @@
       </ol>
       <h1 id="join-title" tabindex="-1">Join the <span>clan</span></h1>
       <noscript>Enable JavaScript to complete the verification question.</noscript>
-      <form id="join-check">
+      <p id="checking" role="status">Checking for a pending application…</p>
+      <form id="join-check" hidden>
         <label class="robot-check"><input type="checkbox" required> I'm not a robot
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6zM8 12l3 3 5-6"/></svg>
         </label>
@@ -100,7 +101,7 @@
         </div>
       </form>
       <form id="description-form" hidden>
-        <textarea id="join-description" aria-labelledby="join-title" rows="4" required></textarea>
+        <textarea maxlength="2000" id="join-description" aria-labelledby="join-title" rows="4" required></textarea>
         <div class="join-actions">
           <button class="button primary large" type="submit">Review terms</button>
           <button class="button secondary large" type="button" id="description-back">Back</button>
@@ -115,19 +116,23 @@
           <a class="button secondary large" href="index.html">Back to Prestige</a>
         </div>
       </form>
-      <section id="profile-review" hidden>
+      <form id="profile-review" method="dialog" hidden>
         <a id="profile-link" target="_blank" rel="noopener noreferrer">
           <img id="profile-avatar" width="76" height="76" alt="" hidden>
           <span><strong id="profile-display"></strong><span id="profile-name"></span></span>
         </a>
+        <label for="new-password">Create a Prestige password</label>
+        <input id="new-password" type="password" autocomplete="new-password" minlength="12" maxlength="72" required aria-describedby="new-warning">
+        <p id="new-warning">Your encrypted receipt stays in this browser. Clearing site data deletes it. Save your ID and password securely. Use at least 12 characters. Never share this password anywhere, even with clan staff. Never use your Roblox password.</p>
+        <p id="register-error" role="alert"></p>
         <div class="join-actions">
-          <button id="profile-yes" class="button secondary large" type="button">Yes, submit</button>
+          <button id="profile-yes" class="button secondary large" type="submit">Yes, submit</button>
           <button id="profile-no" class="button secondary large" type="button">No</button>
         </div>
         <p id="submission-notice">Confirming prepares your application to email to Prestige.</p>
-      </section>
+      </form>
       <div id="join-finished" hidden>
-        <p>This is your id, this will define who you are to the prestige database giving description of your profile</p>
+        <p>Save your application ID. Once approved, you’ll find it next to your username on <a href="clanID.html">Clan IDs</a>.</p>
         <code id="application-id"></code>
         <p id="submission-status" role="status"></p>
         <div id="submission-retry" hidden>
@@ -136,11 +141,12 @@
           <p>If you email it yourself, check the draft and press Send.</p>
         </div>
         <div class="join-actions">
-          <a class="button secondary large" href="index.html">Back to Prestige</a>
+          <a class="button secondary large" href="index.html#signin">Sign In</a>
         </div>
       </div>
     </div>
   </main>
-  <script src="join.js?v=level-picker"></script>
+  <script src="accounts.js"></script>
+  <script src="join.js?v=receipt"></script>
 </body>
 </html>

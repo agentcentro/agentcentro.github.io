@@ -1,0 +1,35 @@
+name: Approve clan signup
+on:
+  workflow_dispatch:
+    inputs:
+      application:
+        description: Paste the ID | Username line from the application email
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  approve:
+    if: github.actor == github.repository_owner && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Add approved member
+        env:
+          APPLICATION: ${{ inputs.application }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git reset --hard FETCH_HEAD
+            node .github/approve.cjs
+            git add members.txt
+            git commit -m "Approve Prestige clan member"
+            if git push origin HEAD:main; then exit 0; fi
+          done
+          exit 1
