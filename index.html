@@ -92,7 +92,7 @@
   <dialog id="account" aria-labelledby="account-title">
     <div class="menu-heading"><h2 id="account-title">Sign In</h2><button type="button" class="menu-close" aria-label="Close">×</button></div>
     <form id="login" method="dialog">
-      <p>Unlock your application in the browser you used to apply. Clearing site data deletes your receipt.</p>
+      <p>You’ll stay signed in on this browser until you sign out. Sign out on shared devices. Clearing site data deletes your receipt.</p>
       <label for="member-id">Prestige ID</label>
       <input id="member-id" autocomplete="username" placeholder="XXXX-XXXX-XXXX-XXXX" required>
       <label for="member-password">Prestige password</label>
@@ -104,8 +104,8 @@
     <a id="retry-email" hidden class="button secondary">Reopen email draft</a>
     <button class="button secondary" type="button" hidden id="logout">Sign out</button>
   </dialog>
-  <script src="accounts.js"></script>
-  <script src="login.js"></script>
+  <script src="accounts.js?v=2"></script>
+  <script src="login.js?v=2"></script>
   <script src="content.js"></script>
   <script src="script.js" defer></script>
 </body>

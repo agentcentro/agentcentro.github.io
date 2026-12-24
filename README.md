@@ -25,4 +25,8 @@ Existing roster entries without receipts cannot sign in. Approval is checked
 against members.txt when opening Join or signing in. Unconfirmed email
 delivery can be retried from the unlocked receipt with the same ID.
 
+Sign-in persists across visits using a non-exportable receipt key in IndexedDB.
+Anyone using that browser profile can reopen the receipt until sign-out.
+Sign-out deletes the remembered key and keeps the encrypted receipt.
+
 Run the receipt tests with Node 22 or newer using node --test .github/accounts.test.cjs.

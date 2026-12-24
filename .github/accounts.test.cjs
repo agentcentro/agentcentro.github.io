@@ -36,3 +36,62 @@ test('encrypted receipt, duplicate lock, offline state and roster approval', asy
   assert.equal((await context.unlockReceipt(id,data.password)).username,data.username);
   assert((await context.registerReceipt(data)).created);
 });
+
+test('a new page restores the account until explicit sign-out', async () => {
+  const storage = new Map();
+  const sessions = new Map();
+  const indexedDB = {
+    open() {
+      const request = {result:{
+        close(){},
+        transaction(){
+          const tx = {objectStore:()=>({
+            put(value,key){ sessions.set(key,structuredClone(value)); return {}; },
+            get(key){ return {result:structuredClone(sessions.get(key))}; },
+            delete(key){ sessions.delete(key); return {}; }
+          })};
+          queueMicrotask(()=>tx.oncomplete());
+          return tx;
+        }
+      }};
+      queueMicrotask(()=>request.onsuccess());
+      return request;
+    }
+  };
+  async function page() {
+    const elements = {};
+    const find = selector => elements[selector] ??= {
+      value:'', textContent:selector === '#sign-in' ? 'Sign In' : '',
+      querySelector:find, addEventListener(event,handler){this[event]=handler;},
+      focus(){}, reset(){}, removeAttribute(){}, showModal(){this.open=true;},
+      close(){this.open=false;this.onclose();}
+    };
+    const context = vm.createContext({
+      crypto,TextEncoder,TextDecoder,AbortSignal,DOMException,indexedDB,navigator:{},
+      location:{hostname:'localhost'},window:{addEventListener(){}},
+      document:{querySelector:find},fetch:async()=>new Response(''),
+      localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}
+    });
+    for (const file of ['accounts.js','login.js']) vm.runInContext(fs.readFileSync(file,'utf8'),context);
+    await new Promise(resolve=>setTimeout(resolve,30));
+    return {find,context};
+  }
+  const first = await page();
+  const password = 'test password for receipts';
+  const {id} = await first.context.registerReceipt({username:'Member1',password});
+  first.find('#sign-in').click();
+  first.find('#member-id').value = id;
+  first.find('#member-password').value = password;
+  await first.find('#login').onsubmit({preventDefault(){}});
+  assert.equal(first.find('#sign-in').textContent,'Account');
+  assert.equal(sessions.get('current').key.extractable,false);
+  assert.deepEqual(Object.keys(sessions.get('current')),['id','key']);
+  const next = await page();
+  assert.equal(next.find('#sign-in').textContent,'Account');
+  next.find('#sign-in').click();
+  await next.find('#logout').onclick();
+  assert.equal(sessions.size,0);
+  const after = await page();
+  assert.equal(after.find('#sign-in').textContent,'Sign In');
+  assert.equal((await after.context.unlockReceipt(id,password)).username,'Member1');
+});

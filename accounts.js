@@ -71,16 +71,18 @@ async function registerReceipt({username,password,profile,experience,description
   return navigator.locks ? navigator.locks.request(pendingKey,save) : save();
 }
 
-async function unlockReceipt(id,password) {
+async function unlockReceipt(id,password,sessionKey) {
   const raw = localStorage.getItem(receiptKey(id));
   if (!raw) throw new Error('No receipt for this ID in this browser. Check the ID and use the browser you applied with.');
   try {
     const {salt,iv,data} = JSON.parse(raw);
-    const key = await receiptPasswordKey(password,new Uint8Array(salt));
+    const key = sessionKey || await receiptPasswordKey(password,new Uint8Array(salt));
     const plain = await crypto.subtle.decrypt({
       name:'AES-GCM',iv:new Uint8Array(iv),additionalData:encoder.encode(id)
     },key,new Uint8Array(data));
-    return JSON.parse(new TextDecoder().decode(plain));
+    const receipt = JSON.parse(new TextDecoder().decode(plain));
+    Object.defineProperty(receipt,'sessionKey',{value:key});
+    return receipt;
   } catch {
     throw new Error('Could not unlock this receipt. Check your password.');
   }
