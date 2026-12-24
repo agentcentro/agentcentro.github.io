@@ -79,17 +79,22 @@ test('a new page restores the account until explicit sign-out', async () => {
   const first = await page();
   const password = 'test password for receipts';
   const {id} = await first.context.registerReceipt({username:'Member1',password});
-  first.find('#sign-in').click();
+  for (const file of ['index.html','join.html']) {
+    const html = fs.readFileSync(file,'utf8');
+    assert.match(html,/href="account.html">Sign In<\/a>/);
+    assert.doesNotMatch(html,/<dialog id="account"/);
+  }
+  vm.runInContext(fs.readFileSync('account.js','utf8'),first.context);
+  await first.find('#refresh').onclick();
+  assert.equal(first.find('#login').hidden,false);
   first.find('#member-id').value = id;
   first.find('#member-password').value = password;
   await first.find('#login').onsubmit({preventDefault(){}});
-  assert.equal(first.find('#sign-in').textContent,'Account');
+  assert.equal(first.find('#details').hidden,false);
   assert.equal(sessions.get('current').key.extractable,false);
   assert.deepEqual(Object.keys(sessions.get('current')),['id','key']);
   const next = await page();
   assert.equal(next.find('#sign-in').textContent,'Account');
-  next.find('#sign-in').click();
-  assert.equal(next.context.location.href,'account.html');
   let banned = '';
   let members = '';
   next.context.DOMParser = class {

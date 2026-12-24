@@ -463,16 +463,10 @@ html:has(.join-page), .join-page { background: #000; }
   #rivals-level { gap: 8px; padding-inline: 10px; font-size: 14px; }
 }
 
-#account {
-  margin: auto; width: min(420px, 92vw); padding: 28px;
-  color: #fff; background: #100d1b; border: 1px solid #ffffff24; border-radius: 22px;
-}
-#account::backdrop { background: #060410bb; backdrop-filter: blur(7px); }
-#account .menu-heading { margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; }
 #login:not([hidden]) { display: grid; gap: 12px; }
 #login input { width: 100%; background: #080711; color: white; padding: 14px; border: 1px solid #ffffff35; border-radius: 10px; }
 #password-warning, #new-warning { color: #f2c5ea; font-size: 14px; line-height: 1.55; }
-#account-status:not(:empty), #checking, #register-error:not(:empty) { margin: 16px 0; line-height: 1.6; overflow-wrap: anywhere; }
-#account [hidden], .join-panel [hidden] { display: none !important; }
+#checking, #register-error:not(:empty) { margin: 16px 0; line-height: 1.6; overflow-wrap: anywhere; }
+.join-panel [hidden] { display: none !important; }
 #join-finished a:not(.button), #checking a { text-decoration: underline; }
 @media(max-width: 480px) { .nav-actions a.primary { display: none; } }

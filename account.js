@@ -16,7 +16,7 @@
     const user = await savedAccount().catch(() => null);
     if (active !== attempt) return;
     find('#details').hidden = !user;
-    find('#signin').hidden = find('#notice').hidden = !!user;
+    form.hidden = find('#notice').hidden = !!user;
     if (!user) {
       find('#notice').textContent = 'Sign in on the browser you used to apply.';
       return;
@@ -33,6 +33,30 @@
       draft.hidden = find('#delivery').hidden = false;
     }
   }
+  const form = find('#login');
+  const password = find('#member-password');
+  const submit = form.querySelector('button');
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    submit.disabled = true;
+    const notice = find('#notice');
+    notice.textContent = 'Signing in…';
+    try {
+      const id = find('#member-id').value.trim().toUpperCase();
+      const user = await unlockReceipt(id,password.value);
+      await session('put',user);
+      updates?.postMessage('changed');
+      form.reset();
+      await load();
+    } catch (error) {
+      notice.textContent = error instanceof DOMException || error instanceof ReferenceError
+        ? 'Allow site storage in this browser to stay signed in.' : error.message;
+    } finally {
+      password.value = '';
+      submit.disabled = false;
+    }
+  };
   refresh.onclick = load;
   find('#logout').onclick = async () => {
     try {
