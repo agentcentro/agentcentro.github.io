@@ -61,14 +61,14 @@ test('a new page restores the account until explicit sign-out', async () => {
   async function page() {
     const elements = {};
     const find = selector => elements[selector] ??= {
-      value:'', textContent:selector === '#sign-in' ? 'Sign In' : '',
+      value:'', dataset:{}, textContent:selector === '#sign-in' ? 'Sign In' : '',
       querySelector:find, addEventListener(event,handler){this[event]=handler;},
       focus(){}, reset(){}, removeAttribute(){}, showModal(){this.open=true;},
       close(){this.open=false;this.onclose();}
     };
     const context = vm.createContext({
       crypto,TextEncoder,TextDecoder,AbortSignal,DOMException,indexedDB,navigator:{},
-      location:{hostname:'localhost'},window:{addEventListener(){}},
+      location:{hostname:'localhost',replace(url){this.href=url;}},window:{addEventListener(){}},
       document:{querySelector:find},fetch:async()=>new Response(''),
       localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}
     });
@@ -89,6 +89,26 @@ test('a new page restores the account until explicit sign-out', async () => {
   const next = await page();
   assert.equal(next.find('#sign-in').textContent,'Account');
   next.find('#sign-in').click();
+  assert.equal(next.context.location.href,'account.html');
+  let banned = '';
+  let members = '';
+  next.context.DOMParser = class {
+    parseFromString(html){ return {querySelector:()=>({textContent:html})}; }
+  };
+  next.context.fetch = async url => new Response(url === 'unauthID.html' ? banned : members);
+  vm.runInContext(fs.readFileSync('account.js','utf8'),next.context);
+  async function checkStatus(expected) {
+    await next.find('#refresh').onclick();
+    assert.equal(next.find('#membership').textContent,expected);
+    assert.equal(next.find('#membership').dataset.state,expected);
+  }
+  await checkStatus('Pending');
+  members = id + ' | Member1';
+  await checkStatus('Accepted');
+  banned = '\n  ' + id + '\n';
+  await checkStatus('BANNED!');
+  next.context.fetch = async () => new Response(null,{status:503});
+  await checkStatus('Status unavailable');
   await next.find('#logout').onclick();
   assert.equal(sessions.size,0);
   const after = await page();

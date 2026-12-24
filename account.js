@@ -1,0 +1,50 @@
+(() => {
+  const find = selector => document.querySelector(selector);
+  const status = find('#membership');
+  const refresh = find('#refresh');
+  const draft = find('#retry-email');
+  const updates = typeof BroadcastChannel === 'function' ? new BroadcastChannel('prestige.login') : null;
+  let attempt = 0;
+
+  async function load() {
+    const active = ++attempt;
+    refresh.disabled = true;
+    draft.hidden = find('#delivery').hidden = true;
+    draft.removeAttribute('href');
+    status.textContent = 'Checking…';
+    status.dataset.state = '';
+    const user = await savedAccount().catch(() => null);
+    if (active !== attempt) return;
+    find('#details').hidden = !user;
+    find('#signin').hidden = find('#notice').hidden = !!user;
+    if (!user) {
+      find('#notice').textContent = 'Sign in on the browser you used to apply.';
+      return;
+    }
+    find('#username').textContent = '@' + user.username;
+    find('#identifier').textContent = user.id;
+    const state = await membershipStatus(user).catch(() => 'Status unavailable');
+    if (active !== attempt) return;
+    status.textContent = status.dataset.state = state;
+    refresh.disabled = false;
+    if (state === 'Accepted' && localStorage.getItem(pendingKey) === user.id) localStorage.removeItem(pendingKey);
+    if (state === 'Pending' && !localStorage.getItem('prestige.sent.' + user.id)) {
+      draft.href = emailDraft(applicationMessage(user),user.id);
+      draft.hidden = find('#delivery').hidden = false;
+    }
+  }
+  refresh.onclick = load;
+  find('#logout').onclick = async () => {
+    try {
+      await session('delete');
+      updates?.postMessage('changed');
+      location.replace('index.html');
+    } catch {
+      find('#notice').hidden = false;
+      find('#notice').textContent = 'Sign-out failed. Allow site storage and try again.';
+    }
+  };
+  if (updates) updates.onmessage = load;
+  window.addEventListener('pageshow', event => { if (event.persisted) load(); });
+  load();
+})();

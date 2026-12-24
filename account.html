@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>My account | Prestige</title>
+  <link rel="icon" href="assets/prestige-tab-32.png">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    [hidden] { display: none !important; }
+    body { min-height: 100vh; background: radial-gradient(ellipse at top,#24183b,transparent 65%); }
+    main { width: min(480px,92%); margin: clamp(36px,10vh,110px) auto; }
+    section { margin-top: 24px; padding: clamp(20px,5vw,36px); border: 1px solid #ffffff20;
+      border-radius: 24px; background: #110f1cee; box-shadow: 0 20px 60px #0004; }
+    h1 { font-size: 30px; letter-spacing: -1px; }
+    p { color: #c2bbd4; line-height: 1.6; margin: 16px 0; }
+    #username { font-weight: 700; font-size: 21px; overflow-wrap: anywhere; }
+    code { display: block; margin-top: 8px; color: #c6a7ff; font-size: 16px; user-select: all; }
+    dl { margin: 24px 0; padding: 20px 0; border-block: 1px solid #ffffff18; }
+    dt { color: #bdb7cc; font-size: 14px; }
+    dd { margin: 10px 0 0; display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 700; }
+    dd[data-state="Accepted"] { --dot: #44df88; }
+    dd[data-state="Pending"] { --dot: #ffda43; }
+    dd[data-state="BANNED!"] { --dot: #ff454f; }
+    dd::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--dot,#9290a5);
+      box-shadow: 0 0 14px color-mix(in srgb,var(--dot,#9290a5) 40%, transparent); }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  </style>
+</head>
+<body>
+  <main>
+    <a class="brand" href="index.html"><img src="assets/prestige-hat.png" alt="">Prestige</a>
+    <section>
+      <h1>My account</h1>
+      <p id="notice" role="status">Opening your account…</p>
+      <a id="signin" class="button primary" href="index.html#signin" hidden>Sign In</a>
+      <div id="details" hidden>
+        <p><span id="username"></span><code id="identifier"></code></p>
+        <dl>
+          <dt>Clan status</dt>
+          <dd id="membership" role="status">Checking…</dd>
+        </dl>
+        <p id="delivery" hidden>Email delivery is unconfirmed. Only resend if needed.</p>
+        <div class="actions">
+          <a class="button primary" id="retry-email" hidden>Reopen email draft</a>
+          <button class="button secondary" id="refresh">Refresh status</button>
+          <button class="button secondary" id="logout">Sign out</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script src="accounts.js?v=3"></script>
+  <script src="account.js"></script>
+</body>
+</html>

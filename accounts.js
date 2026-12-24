@@ -96,3 +96,43 @@ function emailDraft(contents,id) {
   return 'mailto:f3llencentroscape@gmail.com?subject=' + encodeURIComponent('Prestige clan application / ' + id) +
     '&body=' + encodeURIComponent(contents);
 }
+
+// IndexedDB can store a non-exportable CryptoKey without serializing the password.
+function session(action, user) {
+  return new Promise((resolve,reject) => {
+    const request = indexedDB.open('prestige.sessions',1);
+    request.onupgradeneeded = () => request.result.createObjectStore('login');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      try {
+        const tx = db.transaction('login',action === 'get' ? 'readonly' : 'readwrite');
+        const store = tx.objectStore('login');
+        const op = action === 'put'
+          ? store.put({id:user.id,key:user.sessionKey},'current')
+          : store[action]('current');
+        tx.oncomplete = () => resolve(op.result);
+        tx.onabort = () => reject(tx.error);
+      } catch (error) {
+        reject(error);
+      } finally {
+        db.close();
+      }
+    };
+  });
+}
+
+async function savedAccount() {
+  const saved = await session('get');
+  return saved?.key && unlockReceipt(saved.id,null,saved.key);
+}
+
+async function membershipStatus(user) {
+  const response = await fetch('unauthID.html', {cache:'no-store',signal:AbortSignal.timeout(8000)});
+  if (!response.ok) throw new Error('Unauthorized IDs unavailable');
+  const page = new DOMParser().parseFromString(await response.text(),'text/html');
+  const ids = page.querySelector('script#ids[type="text/plain"]');
+  if (!ids) throw new Error('Missing unauthorized IDs');
+  if (ids.textContent.split(/\s+/).includes(user.id)) return 'BANNED!';
+  return await isApproved(user.id,user.username) ? 'Accepted' : 'Pending';
+}
