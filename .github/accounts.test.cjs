@@ -2,16 +2,20 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
+const reject = require('./reject.cjs');
+class IdParser {
+  parseFromString(html){ return {querySelector:()=>({textContent:html})}; }
+}
 
 test('encrypted receipt, duplicate lock, offline state and roster approval', async () => {
   const storage = new Map();
   let roster = '';
   const context = vm.createContext({
-    crypto,TextEncoder,TextDecoder,AbortSignal,navigator:{},location:{hostname:'localhost'},
+    crypto,TextEncoder,TextDecoder,AbortSignal,DOMParser:IdParser,navigator:{},location:{hostname:'localhost'},
     localStorage:{
       getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)
     },
-    fetch:async()=>new Response(roster,{status:roster === null ? 503 : 200})
+    fetch:async url=>new Response(url === 'members.txt' ? roster : '',{status:roster === null ? 503 : 200})
   });
   const load = () => vm.runInContext(fs.readFileSync('accounts.js','utf8'),context);
   load();
@@ -97,10 +101,9 @@ test('a new page restores the account until explicit sign-out', async () => {
   assert.equal(next.find('#sign-in').textContent,'Account');
   let banned = '';
   let members = '';
-  next.context.DOMParser = class {
-    parseFromString(html){ return {querySelector:()=>({textContent:html})}; }
-  };
-  next.context.fetch = async url => new Response(url === 'unauthID.html' ? banned : members);
+  let decisions = '';
+  next.context.DOMParser = IdParser;
+  next.context.fetch = async url => new Response(url === 'unauthID.html' ? banned : url === 'decisions.txt' ? decisions : members);
   vm.runInContext(fs.readFileSync('account.js','utf8'),next.context);
   async function checkStatus(expected) {
     await next.find('#refresh').onclick();
@@ -108,6 +111,15 @@ test('a new page restores the account until explicit sign-out', async () => {
     assert.equal(next.find('#membership').dataset.state,expected);
   }
   await checkStatus('Pending');
+  decisions = reject('', '', id, 'ban');
+  await checkStatus('BANNED!');
+  assert.equal((await next.context.pendingReceipt()).banned,true);
+  assert.equal(next.find('#reapply').hidden,true);
+  decisions = reject('', '', id, 'reject');
+  await checkStatus('Rejected');
+  assert.equal(next.find('#reapply').hidden,false);
+  assert.equal((await next.context.pendingReceipt()).pending,false);
+  decisions = '';
   members = id + ' | Member1';
   await checkStatus('Accepted');
   banned = '\n  ' + id + '\n';
@@ -119,4 +131,19 @@ test('a new page restores the account until explicit sign-out', async () => {
   const after = await page();
   assert.equal(after.find('#sign-in').textContent,'Sign In');
   assert.equal((await after.context.unlockReceipt(id,password)).username,'Member1');
+});
+
+test('review accepts ID or email line, excludes usernames, and prevents conflicting decisions', () => {
+  const id = 'ABCD-2345-EFGH-6789';
+  const line = id + ' | Member1';
+  const approve = require('./approve.cjs');
+  for (const action of ['reject','ban']) {
+    const decisions = reject('', '# decisions', line, action);
+    assert.equal(decisions,reject('', '# decisions', id, action));
+    assert(!decisions.includes('Member1'));
+    assert.throws(()=>reject(line,'',id,action));
+    assert.throws(()=>reject('',decisions,id,action));
+    assert.throws(()=>approve('',line,decisions));
+    assert.throws(()=>reject('','',line+'\nextra',action));
+  }
 });

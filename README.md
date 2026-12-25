@@ -11,8 +11,19 @@ account separately. The form only checks that the username exists.
 3. Choose **Run workflow** on **main**, paste the line and run it.
 4. Check the run succeeded. Refresh Clan IDs after GitHub's cache updates.
 
-Leave unwanted applications in the inbox or delete them. Only approved
-IDs and usernames go into public members.txt. GitHub Actions must be enabled
+## Reject an application
+
+In GitHub Actions, choose **reject pending application** to allow another
+signup, or **reject+ban application** to block signup in the original browser
+and list the ID on Unauthorized IDs. Run on main as agentcentro. Paste the ID
+alone or the entire `ID | Username` line from the email. Check the ID
+carefully because pending receipts exist only in the applicant's browser.
+The workflow cannot verify whether an ID was actually submitted.
+
+The public decisions.txt file stores IDs and decisions only. The account
+page checks for updates on refresh. A ban is tied to that ID and the local
+signup lock. Another browser or clearing site storage bypasses the lock.
+Only approved IDs and usernames go into public members.txt. GitHub Actions must be enabled
 and allowed to push to main. If two applications share a username or ID,
 the workflow refuses the duplicate.
 

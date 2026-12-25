@@ -27,7 +27,8 @@
     if (active !== attempt) return;
     status.textContent = status.dataset.state = state;
     refresh.disabled = false;
-    if (state === 'Accepted' && localStorage.getItem(pendingKey) === user.id) localStorage.removeItem(pendingKey);
+    find('#reapply').hidden = state !== 'Rejected';
+    if (['Accepted','Rejected'].includes(state) && localStorage.getItem(pendingKey) === user.id) localStorage.removeItem(pendingKey);
     if (state === 'Pending' && !localStorage.getItem('prestige.sent.' + user.id)) {
       draft.href = emailDraft(applicationMessage(user),user.id);
       draft.hidden = find('#delivery').hidden = false;

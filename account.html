@@ -22,7 +22,7 @@
     dd { margin: 10px 0 0; display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 700; }
     dd[data-state="Accepted"] { --dot: #44df88; }
     dd[data-state="Pending"] { --dot: #ffda43; }
-    dd[data-state="BANNED!"] { --dot: #ff454f; }
+    dd[data-state="Rejected"], dd[data-state="BANNED!"] { --dot: #ff454f; }
     dd::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--dot,#9290a5);
       box-shadow: 0 0 14px color-mix(in srgb,var(--dot,#9290a5) 40%, transparent); }
     .actions { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -51,6 +51,7 @@
         </dl>
         <p id="delivery" hidden>Email delivery is unconfirmed. Only resend if needed.</p>
         <div class="actions">
+          <a class="button primary" id="reapply" href="join.html" hidden>Apply again</a>
           <a class="button primary" id="retry-email" hidden>Reopen email draft</a>
           <button class="button secondary" id="refresh">Refresh status</button>
           <button class="button secondary" id="logout">Sign out</button>
@@ -58,7 +59,7 @@
       </div>
     </section>
   </main>
-  <script src="accounts.js?v=3"></script>
-  <script src="account.js?v=4"></script>
+  <script src="accounts.js?v=5"></script>
+  <script src="account.js?v=5"></script>
 </body>
 </html>

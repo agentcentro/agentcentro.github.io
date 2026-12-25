@@ -1,0 +1,35 @@
+name: reject+ban application
+on:
+  workflow_dispatch:
+    inputs:
+      application:
+        description: Paste the pending application ID or ID | Username from the email
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  ban:
+    if: github.actor == github.repository_owner && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Record application decision
+        env:
+          APPLICATION: ${{ inputs.application }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git reset --hard FETCH_HEAD
+            node .github/reject.cjs ban
+            git add decisions.txt
+            git commit -m "reject+ban application"
+            if git push origin HEAD:main; then exit 0; fi
+          done
+          exit 1

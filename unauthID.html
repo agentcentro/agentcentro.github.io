@@ -23,6 +23,24 @@
   <script type="text/plain" id="ids">
 
   </script>
-  <script src="id-list.js"></script>
+  <script src="accounts.js?v=5"></script>
+  <script>
+    async function loadBans() {
+      const source = document.querySelector('#ids');
+      try {
+        for (const [id,state] of await applicationDecisions()) {
+          if (state === 'BANNED!') source.textContent += '\n' + id;
+        }
+      } catch {
+        const notice = document.createElement('p');
+        notice.textContent = 'Recent bans could not be loaded.';
+        document.querySelector('#copy-all').before(notice);
+      }
+      const script = document.createElement('script');
+      script.src = 'id-list.js';
+      document.body.append(script);
+    }
+    loadBans();
+  </script>
 </body>
 </html>

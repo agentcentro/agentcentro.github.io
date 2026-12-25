@@ -20,9 +20,25 @@ async function receiptPasswordKey(password, salt) {
   );
 }
 
-async function isApproved(id, username) {
+function rosterUrl(file) {
   const live = ['prestigeclan.com','www.prestigeclan.com','agentcentro.github.io'].includes(location.hostname);
-  const url = live ? 'https://raw.githubusercontent.com/agentcentro/agentcentro.github.io/main/members.txt' : 'members.txt';
+  return live ? 'https://raw.githubusercontent.com/agentcentro/agentcentro.github.io/main/' + file : file;
+}
+
+async function applicationDecisions() {
+  const response = await fetch(rosterUrl('decisions.txt'), {cache:'no-store',signal:AbortSignal.timeout(8000)});
+  if (!response.ok) throw new Error('Application decisions unavailable');
+  const decisions = new Map();
+  for (const line of (await response.text()).split(/\r?\n/)) {
+    if (!line || line.startsWith('#')) continue;
+    const [id,state] = line.split(' | ');
+    if (state === 'Rejected' || state === 'BANNED!') decisions.set(id,state);
+  }
+  return decisions;
+}
+
+async function isApproved(id, username) {
+  const url = rosterUrl('members.txt');
   try {
     const response = await fetch(url, {cache:'no-store',signal:AbortSignal.timeout(8000)});
     if (!response.ok) throw new Error();
@@ -39,7 +55,9 @@ async function pendingReceipt() {
   const id = localStorage.getItem(pendingKey);
   if (!id) return {pending:false};
   try {
-    if (await isApproved(id)) {
+    const state = await membershipStatus({id});
+    if (state === 'BANNED!') return {pending:true,id,banned:true};
+    if (state === 'Accepted' || state === 'Rejected') {
       if (localStorage.getItem(pendingKey) === id) localStorage.removeItem(pendingKey);
       return {pending:false};
     }
@@ -128,11 +146,14 @@ async function savedAccount() {
 }
 
 async function membershipStatus(user) {
+  const decision = (await applicationDecisions()).get(user.id);
+  if (decision === 'BANNED!') return decision;
   const response = await fetch('unauthID.html', {cache:'no-store',signal:AbortSignal.timeout(8000)});
   if (!response.ok) throw new Error('Unauthorized IDs unavailable');
   const page = new DOMParser().parseFromString(await response.text(),'text/html');
   const ids = page.querySelector('script#ids[type="text/plain"]');
   if (!ids) throw new Error('Missing unauthorized IDs');
   if (ids.textContent.split(/\s+/).includes(user.id)) return 'BANNED!';
+  if (decision === 'Rejected') return decision;
   return await isApproved(user.id,user.username) ? 'Accepted' : 'Pending';
 }

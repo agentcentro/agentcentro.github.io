@@ -298,7 +298,7 @@ function showPending(id) {
   document.querySelector('#join-finished').hidden = false;
   joinTitle.textContent = 'Pending approval';
   document.querySelector('#submission-status').textContent =
-    'You can sign in to check your status. You can apply again once this application is approved.';
+    'Sign in to check your status. You can apply again after approval or rejection.';
   joinTitle.focus();
 }
 
@@ -307,6 +307,12 @@ async function checkPending() {
     const result = await pendingReceipt();
     if (result.pending) {
       showPending(result.id);
+      if (result.banned) {
+        joinTitle.textContent = 'BANNED!';
+        document.querySelector('#join-finished p').textContent = 'This application has been banned.';
+        document.querySelector('#submission-status').textContent = 'You cannot submit another application from this browser.';
+        return;
+      }
       if (result.offline) joinTitle.textContent = 'Approval status unavailable';
       if (!localStorage.getItem('prestige.sent.' + result.id)) {
         document.querySelector('#submission-status').textContent = 'Email delivery was not confirmed. Sign in to reopen your email draft if needed.';
