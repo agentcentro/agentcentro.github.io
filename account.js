@@ -70,6 +70,7 @@
     }
   };
   if (updates) updates.onmessage = load;
+  watchPending(() => !refresh.disabled && ['Pending','Status unavailable'].includes(status.dataset.state), load);
   window.addEventListener('pageshow', event => { if (event.persisted) load(); });
   load();
 })();

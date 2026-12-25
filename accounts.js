@@ -22,11 +22,26 @@ async function receiptPasswordKey(password, salt) {
 
 function rosterUrl(file) {
   const live = ['prestigeclan.com','www.prestigeclan.com','agentcentro.github.io'].includes(location.hostname);
-  return live ? 'https://raw.githubusercontent.com/agentcentro/agentcentro.github.io/main/' + file : file;
+  // GitHub's CDN can return an old branch snapshot even with cache: 'no-store'.
+  return live ? 'https://raw.githubusercontent.com/agentcentro/agentcentro.github.io/main/' + file + '?check=' + Date.now() : file;
 }
 
-async function applicationDecisions() {
-  const response = await fetch(rosterUrl('decisions.txt'), {cache:'no-store',signal:AbortSignal.timeout(8000)});
+function watchPending(shouldCheck, check) {
+  let busy = false;
+  async function update() {
+    if (busy || document.hidden || !shouldCheck()) return;
+    busy = true;
+    try { await check(); } finally { busy = false; }
+  }
+  window.setInterval(update, 30000);
+  window.addEventListener('focus', update);
+  window.addEventListener('storage', event => {
+    if (event.key === pendingKey) update();
+  });
+}
+
+async function readDecisions(url) {
+  const response = await fetch(url, {cache:'no-store',signal:AbortSignal.timeout(8000)});
   if (!response.ok) throw new Error('Application decisions unavailable');
   const decisions = new Map();
   for (const line of (await response.text()).split(/\r?\n/)) {
@@ -35,6 +50,18 @@ async function applicationDecisions() {
     if (state === 'Rejected' || state === 'BANNED!') decisions.set(id,state);
   }
   return decisions;
+}
+
+async function applicationDecisions() {
+  const source = rosterUrl('decisions.txt');
+  if (source === 'decisions.txt') return readDecisions(source);
+  // Decisions are append-only. Either CDN can lag behind a workflow commit.
+  const copies = await Promise.allSettled([
+    readDecisions(source), readDecisions('decisions.txt?check=' + Date.now())
+  ]);
+  const available = copies.filter(copy => copy.status === 'fulfilled');
+  if (!available.length) throw new Error('Application decisions unavailable');
+  return new Map(available.flatMap(copy => [...copy.value]));
 }
 
 async function isApproved(id, username) {

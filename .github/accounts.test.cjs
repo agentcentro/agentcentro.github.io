@@ -3,6 +3,24 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
 const reject = require('./reject.cjs');
+test('account and Join use the rejection even when one live copy is stale', async () => {
+  const id = 'ABCD-2345-EFGH-6789';
+  for (const stale of ['raw','site']) {
+    const storage = new Map([['prestige.pending.v1',id]]);
+    const context = vm.createContext({
+      TextEncoder,AbortSignal,DOMParser:IdParser,location:{hostname:'prestigeclan.com'},
+      localStorage:{getItem:k=>storage.get(k),removeItem:k=>storage.delete(k)},
+      fetch:async url => {
+        const source = url.startsWith('https:') ? 'raw' : 'site';
+        return new Response(url.includes('decisions.txt') && source !== stale ? id + ' | Rejected' : '');
+      }
+    });
+    vm.runInContext(fs.readFileSync('accounts.js','utf8'),context);
+    assert.equal(await context.membershipStatus({id}),'Rejected');
+    assert.equal((await context.pendingReceipt()).pending,false);
+    assert.equal(storage.size,0);
+  }
+});
 class IdParser {
   parseFromString(html){ return {querySelector:()=>({textContent:html})}; }
 }
@@ -72,7 +90,7 @@ test('a new page restores the account until explicit sign-out', async () => {
     };
     const context = vm.createContext({
       crypto,TextEncoder,TextDecoder,AbortSignal,DOMException,indexedDB,navigator:{},
-      location:{hostname:'localhost',replace(url){this.href=url;}},window:{addEventListener(){}},
+      location:{hostname:'localhost',replace(url){this.href=url;}},window:{addEventListener(){},setInterval(fn){this.tick=fn;}},
       document:{querySelector:find},fetch:async()=>new Response(''),
       localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}
     });
@@ -112,6 +130,8 @@ test('a new page restores the account until explicit sign-out', async () => {
   }
   await checkStatus('Pending');
   decisions = reject('', '', id, 'ban');
+  await next.context.window.tick();
+  assert.equal(next.find('#membership').textContent,'BANNED!');
   await checkStatus('BANNED!');
   assert.equal((await next.context.pendingReceipt()).banned,true);
   assert.equal(next.find('#reapply').hidden,true);

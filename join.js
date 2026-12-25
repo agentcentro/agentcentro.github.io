@@ -330,6 +330,15 @@ async function checkPending() {
   }
 }
 checkPending();
+watchPending(() => !document.querySelector('#join-finished').hidden &&
+  !submitProfile.disabled && joinTitle.textContent !== 'BANNED!', async () => {
+  const result = await pendingReceipt();
+  if (!result.pending || result.banned || result.id !== document.querySelector('#application-id').textContent) {
+    location.reload();
+  } else if (!result.offline && joinTitle.textContent === 'Approval status unavailable') {
+    joinTitle.textContent = 'Pending approval';
+  }
+});
 window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 
 profile.addEventListener('submit', async event => {
