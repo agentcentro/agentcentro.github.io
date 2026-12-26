@@ -43,7 +43,15 @@ function serverSecret(file) {
   return readFileSync(secretFile);
 }
 
-function openDoor(file, getMembers = roster) {
+async function robloxProfile(profileId) {
+  const response = await fetch('https://users.roblox.com/v1/users/'+profileId,{
+    signal:AbortSignal.timeout(6000),redirect:'error'
+  });
+  if (!response.ok) throw Error('Roblox profile unavailable');
+  return response.json();
+}
+
+function openDoor(file, getMembers = roster, readProfile = robloxProfile) {
   const secret = serverSecret(file);
   const mac = value => createHmac('sha256',secret).update(value).digest();
   const db = new DatabaseSync(file);
@@ -77,6 +85,61 @@ function openDoor(file, getMembers = roster) {
   }
 
   let registrations = [];
+  // Only the original browser gets the private ticket. The public code alone
+  // must never be sufficient to claim an account.
+  const challenges = new Map();
+  const legacyKeys = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='keys'").get();
+  const exists = id => db.prepare('SELECT 1 FROM accounts WHERE id=?').get(id);
+  async function upgrade(data,reply) {
+    const {id,profileId,ticket} = data || {};
+    const username = getMembers().get(id);
+    if (!username) return reply(403);
+    if (exists(id)) return reply(409);
+    if (legacyKeys && typeof data.legacyKey === 'string' &&
+        db.prepare('SELECT 1 FROM keys WHERE id=? AND hash=?').get(id,digest(data.legacyKey))) {
+      return finishUpgrade(id,username,reply);
+    }
+    const now = Date.now();
+    for (const [key,entry] of challenges) if (entry.expires <= now) challenges.delete(key);
+    if (!ticket) {
+      if (typeof profileId !== 'string' || !/^[1-9]\d{0,15}$/.test(profileId)) return reply(400);
+      if (challenges.size >= 100) return reply(429);
+      const ticket = randomBytes(32).toString('base64url');
+      const code = 'Prestige-' + randomBytes(6).toString('hex');
+      challenges.set(ticket,{id,profileId,code,expires:now+600000,next:0});
+      return reply(200,{ticket,code});
+    }
+    const entry = challenges.get(ticket);
+    if (!entry || entry.id !== id) return reply(410);
+    if (now < entry.next) return reply(429);
+    entry.next = now+5000;
+    let profile;
+    try { profile = await readProfile(entry.profileId); } catch { return reply(503); }
+    if (String(profile.id) !== entry.profileId || profile.isBanned ||
+        profile.name?.toLowerCase() !== username.toLowerCase()) return reply(403);
+    if (!profile.description?.includes(entry.code)) return reply(202);
+    if (entry.expires <= Date.now() || getMembers().get(id) !== username) return reply(410);
+    challenges.delete(ticket);
+    return finishUpgrade(id,username,reply);
+  }
+  function finishUpgrade(id,username,reply) {
+    // Never replace an existing PIN, even if two checks complete together.
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      if (exists(id)) {
+        db.exec('ROLLBACK');
+        return reply(409);
+      }
+      const pin = setPin(id,username);
+      const user = signIn(id,username);
+      if (legacyKeys) db.prepare('DELETE FROM keys WHERE id=?').run(id);
+      db.exec('COMMIT');
+      return reply(201,{...user,pin});
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  }
   const server = createServer(async (req,res) => {
     function reply(status,data = null) {
       res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});
@@ -88,13 +151,14 @@ function openDoor(file, getMembers = roster) {
         if (key) db.prepare('DELETE FROM sessions WHERE hash=?').run(digest(key));
         return reply(200);
       }
-      if (['/api/door/register','/api/door/login'].includes(req.url)) {
+      if (['/api/door/register','/api/door/login','/api/door/upgrade'].includes(req.url)) {
         if (req.method !== 'POST' || req.headers['content-type'] !== 'application/json') return reply(400);
         if (!(Number(req.headers['content-length']) <= 512)) return reply(413);
         let body = '';
         for await (const chunk of req) body += chunk;
         let data;
         try { data = JSON.parse(body); } catch { return reply(400); }
+        if (req.url.endsWith('/upgrade')) return await upgrade(data,reply);
         if (req.url.endsWith('/register')) {
           if (typeof data?.username !== 'string' || !/^[a-zA-Z0-9_]{1,30}$/.test(data.username)) return reply(400);
           registrations = registrations.filter(time => time > Date.now()-60000);

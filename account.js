@@ -25,7 +25,7 @@
     find('#identifier').textContent = user.id;
     const state = await membershipStatus(user).catch(() => 'Status unavailable');
     if (active !== attempt) return;
-    if (user.token && location.search === '?next=door') {
+    if (location.search === '?next=door') {
       location.replace('/door');
       return;
     }

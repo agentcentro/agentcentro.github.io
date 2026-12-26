@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="door.css">
   <script defer src="clean-url.js"></script>
   <script defer src="accounts.js?v=9"></script>
-  <script defer src="door.js?v=9"></script>
+  <script defer src="door.js?v=10"></script>
 </head>
 <body>
   <header>
@@ -33,7 +33,13 @@
         <h3>Welcome to Door</h3>
         <p id="notice" role="status">Opening your account…</p>
         <a id="signin" class="primary" href="/account?next=door" hidden>Sign in to chat</a>
+        <div id="upgrade" hidden>
+          <code id="code" style="display:block;user-select:all;font-size:18px;margin-bottom:16px"></code>
+          <a id="profile" class="primary" target="_blank" rel="noopener noreferrer">Open Roblox profile</a>
+          <button id="continue" class="primary" hidden>I saved my PIN</button>
+          <button id="retry" class="primary" hidden>Try again</button>
         </div>
+      </div>
       <p id="error" role="alert"></p>
       <form id="compose" hidden>
         <input aria-label="Message" maxlength="1000" autocomplete="off" required>

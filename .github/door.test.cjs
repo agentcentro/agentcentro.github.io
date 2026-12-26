@@ -105,3 +105,54 @@ test('Join remembers the username and a fresh browser signs in with only ID and 
   assert.notEqual(restored.token,user.token);
   assert.equal(restored.description,undefined);
 });
+test('Older accounts upgrade once with a paired key or verified Roblox profile', async t => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const {DatabaseSync} = require('node:sqlite');
+  const {createHash} = require('node:crypto');
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'door-test-'));
+  const file = path.join(dir,'test.sqlite');
+  const db = new DatabaseSync(file);
+  db.exec('CREATE TABLE keys (id TEXT PRIMARY KEY, hash TEXT UNIQUE)');
+  db.prepare('INSERT INTO keys VALUES (?,?)').run('first',createHash('sha256').update('paired').digest('hex'));
+  db.close();
+  const members = new Map([['first','Alice'],['second','Bob']]);
+  const profile = {id:21,name:'Bob',description:''};
+  const {server} = openDoor(file,()=>members,async()=>profile);
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(async()=>{
+    await new Promise(resolve=>server.close(resolve));
+    fs.unlinkSync(file);
+    if (fs.existsSync(file+'.secret')) fs.unlinkSync(file+'.secret');
+    fs.rmdirSync(dir);
+  });
+  const base = 'http://127.0.0.1:' + server.address().port + '/api/door/';
+  const post = (data,action='upgrade')=>fetch(base+action,{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)
+  });
+  assert.equal((await post({id:'unknown',profileId:'21'})).status,403);
+  assert.equal((await post({id:'first',legacyKey:'wrong'})).status,400);
+  const key = await post({id:'first',legacyKey:'paired'});
+  assert.equal(key.status,201);
+  assert.match((await key.json()).pin,/^\d[a-z]\d[a-z]$/);
+  const id = 'second';
+  const start = async()=> (await post({id,profileId:'21'})).json();
+  const unverified = await start();
+  assert.equal((await post({id,ticket:unverified.ticket})).status,202);
+  const other = await start();
+  profile.name = 'SomebodyElse';
+  profile.description = other.code;
+  assert.equal((await post({id,ticket:other.ticket})).status,403);
+  profile.name = 'Bob';
+  const {code,ticket} = await start();
+  profile.description = 'About me ' + code;
+  assert.equal((await post({id,ticket:code})).status,410);
+  const result = await post({id,ticket});
+  assert.equal(result.status,201);
+  const {pin,token} = await result.json();
+  assert.match(pin,/^\d[a-z]\d[a-z]$/);
+  assert.equal((await fetch(base+'general',{headers:{Authorization:'Bearer '+token,'X-Prestige-ID':id}})).status,200);
+  assert.equal((await post({id,ticket})).status,409);
+  assert.equal((await post({id,pin},'login')).status,200);
+});

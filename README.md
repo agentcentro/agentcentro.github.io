@@ -37,8 +37,13 @@ for Door. Five wrong PIN attempts lock that ID for 15 minutes, with longer
 delays after further failures. Reset a lost PIN using the command below.
 
 Only the original browser has the encrypted application draft for email
-retries. Older password-based receipts still work locally. Issue those
-members a PIN to enable sign-in elsewhere and Door access.
+retries. Approved members with older password-based receipts can open
+Door in their original browser. Door automatically exchanges a previously
+paired private key for a PIN. Otherwise, add the temporary code shown in
+Door to the matching Roblox profile's About section, then return to Door.
+The server checks the public profile via users.roblox.com and issues a PIN
+once. Remove the temporary code afterwards. Never put the PIN on Roblox.
+Keep the same server process running during the ten-minute verification.
 
 ## Door text chat
 

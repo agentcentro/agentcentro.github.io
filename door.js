@@ -64,10 +64,94 @@
     return;
   }
 
-  key = user.token;
-  if (!key) {
-    el('notice').textContent = 'This older account needs a PIN for Door. Ask a clan admin to issue one, then sign out and sign in with it.';
+  if (!user.token) {
+    await upgradeAccount(user);
     return;
+  }
+  key = user.token;
+
+  async function upgradeAccount(member) {
+    const profileId = member.profile?.match(/\/users\/(\d+)/)?.[1];
+    const notice = el('notice');
+    const title = document.querySelector('#gate h3');
+    const link = el('profile');
+    const code = el('code');
+    title.textContent = 'Set up your PIN';
+    notice.textContent = 'Checking your Prestige account…';
+    el('upgrade').hidden = false;
+    link.hidden = true;
+    el('retry').onclick = reload;
+    async function request(data) {
+      return fetch('/api/door/upgrade',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({id:member.id,...data}),signal:AbortSignal.timeout(10000)
+      });
+    }
+    function stop(status) {
+      link.hidden = true;
+      code.textContent = '';
+      const messages = {
+        403:'Your Roblox profile must match your approved clan username.',
+        409:'This account already has a PIN. Use it to sign in from your account page.',
+        410:'The profile check expired. Try again for a fresh code.',
+        429:'Too many requests. Please wait before retrying.'
+      };
+      notice.textContent = messages[status] || 'Could not reach the Prestige account service. Please try again.';
+      el('retry').hidden = status === 409;
+    }
+    const storage = 'prestige.door.' + member.id;
+    async function complete(result,verifiedProfile) {
+      const upgraded = await result.json();
+      title.textContent = 'Your private PIN';
+      link.hidden = true;
+      code.textContent = upgraded.pin;
+      notice.textContent = (verifiedProfile ? 'Remove the temporary code from Roblox. ' : '') +
+        'Save this PIN with your Prestige ID. Never share it or put it on your profile.';
+      el('continue').hidden = false;
+      el('continue').onclick = reload;
+      try {
+        await session('put',{...upgraded,sessionKey:member.sessionKey});
+        localStorage.removeItem(storage);
+        if (typeof BroadcastChannel === 'function') {
+          const channel = new BroadcastChannel('prestige.login');
+          channel.postMessage('changed');
+          channel.close();
+        }
+      } catch {
+        el('error').textContent = 'PIN created. Allow browser storage, then sign in with your ID and PIN.';
+        el('continue').onclick = () => location.assign('/account');
+      }
+    }
+    let legacyKey;
+    try {
+      const bytes = new Uint8Array(JSON.parse(localStorage.getItem(storage)));
+      if (bytes.length) {
+        const cipher = {name:'AES-GCM',iv:bytes.slice(0,12),additionalData:encoder.encode(storage)};
+        legacyKey = new TextDecoder().decode(await crypto.subtle.decrypt(cipher,member.sessionKey,bytes.slice(12)));
+      }
+    } catch { /* Fall back to a profile check when the old key is unavailable. */ }
+    try {
+      const start = await request({profileId,legacyKey});
+      if (start.status === 201) return await complete(start,false);
+      if (!start.ok) return stop(start.status);
+      const challenge = await start.json();
+      code.textContent = challenge.code;
+      link.href = 'https://www.roblox.com/users/'+profileId+'/profile';
+      link.hidden = false;
+      notice.textContent = 'Add this temporary code to your Roblox About section and save. Door checks automatically for 10 minutes. Only use a code you requested here.';
+      async function check() {
+        if (document.hidden) return setTimeout(check,6000);
+        try {
+          const saved = await session('get');
+          if (saved?.id !== member.id || saved.token) return reload();
+          const result = await request({ticket:challenge.ticket});
+          if (result.status === 202 || result.status === 429) return setTimeout(check,6000);
+          if (result.status !== 201) return stop(result.status);
+          await complete(result,true);
+        } catch { stop(); }
+      }
+      setTimeout(check,6000);
+    } catch { stop(); }
   }
 
   function render(rows) {
