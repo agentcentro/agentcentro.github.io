@@ -288,17 +288,16 @@ document.querySelector('#profile-no').addEventListener('click', () => editUserna
 
 const checking = document.querySelector('#checking');
 const submitProfile = document.querySelector('#profile-yes');
-const passwordField = document.querySelector('#new-password');
+const accountLink = document.querySelector('#join-finished a[href="/account"]');
 
 function showPending(id) {
   document.querySelectorAll('.join-panel form, .join-progress').forEach(el => el.hidden = true);
   checking.hidden = true;
-  passwordField.value = '';
   document.querySelector('#application-id').textContent = id;
   document.querySelector('#join-finished').hidden = false;
   joinTitle.textContent = 'Pending approval';
   document.querySelector('#submission-status').textContent =
-    'Sign in to check your status. You can apply again after approval or rejection.';
+    'Check your status on your account page.';
   joinTitle.focus();
 }
 
@@ -307,6 +306,8 @@ async function checkPending() {
     const result = await pendingReceipt();
     if (result.pending) {
       showPending(result.id);
+      const current = await savedAccount().catch(()=>null);
+      if (current?.id === result.id) accountLink.textContent = '@' + current.username;
       if (result.banned) {
         joinTitle.textContent = 'BANNED!';
         document.querySelector('#join-finished p').textContent = 'This application has been banned.';
@@ -315,7 +316,7 @@ async function checkPending() {
       }
       if (result.offline) joinTitle.textContent = 'Approval status unavailable';
       if (!localStorage.getItem('prestige.sent.' + result.id)) {
-        document.querySelector('#submission-status').textContent = 'Email delivery was not confirmed. Sign in to reopen your email draft if needed.';
+        document.querySelector('#submission-status').textContent = 'Email delivery was not confirmed. Open your account on this browser to retry.';
       }
       return;
     }
@@ -331,6 +332,7 @@ async function checkPending() {
 }
 checkPending();
 watchPending(() => !document.querySelector('#join-finished').hidden &&
+  document.querySelector('#pin-panel').hidden &&
   !submitProfile.disabled && joinTitle.textContent !== 'BANNED!', async () => {
   const result = await pendingReceipt();
   if (!result.pending || result.banned || result.id !== document.querySelector('#application-id').textContent) {
@@ -345,10 +347,6 @@ profile.addEventListener('submit', async event => {
   event.preventDefault();
   if (profile.hidden || submitProfile.disabled) return;
   const warning = document.querySelector('#register-error');
-  if (new TextEncoder().encode(passwordField.value).length > 72) {
-    warning.textContent = 'Use a shorter password (maximum 72 bytes).';
-    return;
-  }
   const username = profile.dataset.username;
   const description = document.querySelector('#join-description').value;
   const profileUrl = document.querySelector('#profile-link').href;
@@ -356,16 +354,22 @@ profile.addEventListener('submit', async event => {
   submitProfile.disabled = back.disabled = true;
   warning.textContent = 'Saving your application…';
   try {
-    const result = await registerReceipt({
-      username,profile:profileUrl,experience:level.value,description,password:passwordField.value});
+    const result = await joinWithPin({username,profile:profileUrl,experience:level.value,description});
     showPending(result.id);
     if (!result.created) return;
+    document.querySelector('#application-pin').textContent = result.pin;
+    document.querySelector('#pin-panel').hidden = false;
+    document.querySelector('#signin-status').textContent = result.signedIn
+      ? 'Signed in as @' + username + '.'
+      : 'Automatic sign-in failed. Allow browser storage and sign in with your ID and PIN.';
+    if (result.signedIn) accountLink.textContent = '@' + username;
     const applicationId = result.id;
     const contents = applicationMessage({id:applicationId,username,profile:profileUrl,experience:level.value,description});
     document.querySelector('#submission-retry button').onclick = () => sendApplication(contents, applicationId);
     await sendApplication(contents, applicationId);
   } catch (error) {
-    warning.textContent = 'Could not save your receipt. Enable browser storage and use a secure connection.';
+    warning.textContent = error instanceof DOMException
+      ? 'Could not save your receipt. Enable browser storage and use a secure connection.' : error.message;
   } finally {
     submitProfile.disabled = back.disabled = false;
   }

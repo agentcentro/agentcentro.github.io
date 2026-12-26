@@ -14,13 +14,17 @@ test('Door serves clean URLs and shares only authorized channel history',async t
     assert.equal((await fetch(base+route)).status,200);
   }
   assert.equal((await fetch(base+'/door-server.cjs')).status,404);
-  const first = issue('first'), second = issue('second');
+  const login = (id,pin) => fetch(base+'/api/door/login',{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,pin})
+  });
+  const first = (await (await login('first',issue('first'))).json()).token;
+  const second = (await (await login('second',issue('second'))).json()).token;
   const request = (id,key,body,room='general') => fetch(base+'/api/door/'+room,{
     method:body === undefined ? 'GET':'POST',body,
     headers:{Authorization:'Bearer '+key,'X-Prestige-ID':id}
   });
   assert.throws(()=>issue('unknown'));
-  assert.equal((await request('first','first')).status,403);
+  assert.equal((await request('first','first')).status,401);
   assert.equal((await request('second',first,'fake')).status,403);
   assert.equal((await request('first',first,'  ')).status,400);
   assert.equal((await request('first',first,'x'.repeat(1001))).status,400);
@@ -35,7 +39,69 @@ test('Door serves clean URLs and shares only authorized channel history',async t
   assert.equal((await request('second',second,'hi')).status,200);
   assert.equal((await (await request('first',first)).json())[1].username,'Bob');
   issue('first');
-  assert.equal((await request('first',first)).status,403);
+  assert.equal((await request('first',first)).status,401);
   members.delete('second');
   assert.equal((await request('second',second)).status,403);
+
+  const registration = await fetch(base+'/api/door/register',{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'Player3',id:'first'})
+  });
+  const {id,pin,token} = await registration.json();
+  assert.match(id,/^(?:[A-Z0-9]{4}-){3}[A-Z0-9]{4}$/);
+  assert.match(pin,/^\d[a-z]\d[a-z]$/);
+  assert.equal((await request(id,token)).status,403);
+  members.set(id,'Player3');
+  assert.equal((await request(id,token)).status,200);
+  const other = await (await login(id,pin)).json();
+  assert.equal(other.username,'Player3');
+  assert.notEqual(other.token,token);
+  assert.equal(other.pin,undefined);
+  await fetch(base+'/api/door/logout',{method:'POST',headers:{Authorization:'Bearer '+token}});
+  assert.equal((await request(id,token)).status,401);
+  assert.equal((await request(id,other.token)).status,200);
+  const wrong = pin === '1p5x' ? '2p5x' : '1p5x';
+  for (let i=0;i<4;i++) assert.equal((await login(id,wrong)).status,401);
+  assert.equal((await login(id,wrong)).status,429);
+  assert.equal((await login(id,pin)).status,429);
+});
+test('Join remembers the username and a fresh browser signs in with only ID and PIN', async t => {
+  const vm = require('node:vm');
+  const fs = require('node:fs');
+  const {server} = openDoor(':memory:',()=>new Map());
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(()=>server.close());
+  const base = 'http://127.0.0.1:' + server.address().port;
+  function browser() {
+    const storage = new Map();
+    const context = vm.createContext({
+      crypto,TextEncoder,TextDecoder,AbortSignal,navigator:{},
+      fetch:(url,opts)=>fetch(base+url,opts),
+      localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}
+    });
+    vm.runInContext(fs.readFileSync('accounts.js','utf8'),context);
+    let current;
+    context.session = async (action,user) => {
+      if (action === 'put') current = {id:user.id,username:user.username,key:user.sessionKey,token:user.token,expires:user.expires};
+      return current;
+    };
+    return context;
+  }
+  const original = browser();
+  const signup = await original.joinWithPin({username:'Member1',profile:'example',description:'hello',experience:'Average'});
+  assert.equal(signup.signedIn,true);
+  const user = await original.savedAccount();
+  assert.equal(user.username,'Member1');
+  assert.equal(user.description,'hello');
+  assert.equal(user.pin,undefined);
+  assert.equal(user.receiptSecret,undefined);
+  assert.equal((await original.joinWithPin({username:'SomeoneElse'})).pending,true);
+  const second = browser();
+  const login = await second.signInWithPin(signup.id,signup.pin.toUpperCase());
+  await second.session('put',login);
+  const restored = await second.savedAccount();
+  assert.equal(restored.username,user.username);
+  assert.equal(restored.id,user.id);
+  assert.notEqual(restored.token,user.token);
+  assert.equal(restored.description,undefined);
 });

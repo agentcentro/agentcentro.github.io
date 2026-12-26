@@ -27,24 +27,22 @@ Only approved IDs and usernames go into public members.txt. GitHub Actions must 
 and allowed to push to main. If two applications share a username or ID,
 the workflow refuses the duplicate.
 
-## Local sign-in
+## Prestige sign-in
 
-Serve the site over HTTPS or localhost. Sign-in unlocks a receipt on the same
-browser and origin. It grants no server privileges. Clearing site data or
-switching browsers bypasses the lock and removes access to the local receipt.
-Existing roster entries without receipts cannot sign in. Approval is checked
-against members.txt when opening Join or signing in. Unconfirmed email
-delivery can be retried from the unlocked receipt with the same ID.
+Deploy the API below before publishing the Join page. GitHub Pages alone
+cannot register accounts or verify PINs. Join creates an account, signs the
+applicant in for 30 days, and shows a private four-character PIN once.
+Use the ID and PIN at /account on any device. Approval is still required
+for Door. Five wrong PIN attempts lock that ID for 15 minutes, with longer
+delays after further failures. Reset a lost PIN using the command below.
 
-Sign-in persists across visits using a non-exportable receipt key in IndexedDB.
-Anyone using that browser profile can reopen the receipt until sign-out.
-Sign-out deletes the remembered key and keeps the encrypted receipt.
-
-Run the receipt tests with Node 22 or newer using node --test .github/accounts.test.cjs.
+Only the original browser has the encrypted application draft for email
+retries. Older password-based receipts still work locally. Issue those
+members a PIN to enable sign-in elsewhere and Door access.
 
 ## Door text chat
 
-Open `/door` on the same origin where you applied. Door uses the existing
+Open `/door` on any signed-in device. Door uses the existing
 Prestige sign-in. Only approved usernames appear in Accounts. Each channel
 shows its latest 100 messages and refreshes every four seconds while visible.
 SQLite keeps older messages until the operator removes them.
@@ -74,18 +72,21 @@ and avoid logging credentials. Update members.txt, decisions.txt and
 unauthID.html on that host with every roster change. The service reads
 these files on each authenticated request.
 
-### Give a member access
+Set DOOR_SECRET to a persistent random secret (32 bytes or more, encoded
+as hex) in the server environment and keep it separate from database backups.
+For local use the service generates a private .secret file beside the database
+when DOOR_SECRET is unset. Keep the same secret across restarts and CLI calls.
+Losing it invalidates PINs and prevents reopening encrypted drafts.
 
-The existing sign-in is browser-only and public IDs cannot authenticate
-API users. After verifying the member privately, run the following on the
-server with the same DOOR_DB value, replacing the example ID.
+### Issue or reset a PIN for an approved member
+
+Verify the member privately. Run this on the server with the same DOOR_DB
+and secret, replacing the example ID.
 
 ```powershell
 node door-server.cjs issue XXXX-XXXX-XXXX-XXXX
 ```
 
-Send the resulting private key only to that member through a trusted private
-channel. The member enters it once after sign-in. Door encrypts the key
-with the local receipt key. Anyone with the private key and public ID can
-use the API directly. Run the command again to invalidate the old key.
-Never commit the database or keys.
+Deliver the new PIN privately to the verified member. This revokes their
+previous PIN and all existing device sessions. Never commit the database,
+private secret or PINs.

@@ -94,8 +94,7 @@ async function pendingReceipt() {
   return {pending:true,id};
 }
 
-async function registerReceipt({username,password,profile,experience,description}) {
-  const id = generateApplicationId();
+async function registerReceipt({id = generateApplicationId(),username,password,profile,experience,description}) {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const key = await receiptPasswordKey(password,salt);
@@ -111,7 +110,7 @@ async function registerReceipt({username,password,profile,experience,description
       localStorage.removeItem(receiptKey(id));
       throw error;
     }
-    return {id,created:true};
+    return {id,created:true,sessionKey:key};
   }
   return navigator.locks ? navigator.locks.request(pendingKey,save) : save();
 }
@@ -154,7 +153,9 @@ function session(action, user) {
         const tx = db.transaction('login',action === 'get' ? 'readonly' : 'readwrite');
         const store = tx.objectStore('login');
         const op = action === 'put'
-          ? store.put({id:user.id,key:user.sessionKey},'current')
+          ? store.put(user.token
+            ? {id:user.id,username:user.username,token:user.token,key:user.sessionKey,expires:user.expires}
+            : {id:user.id,key:user.sessionKey},'current')
           : store[action]('current');
         tx.oncomplete = () => resolve(op.result);
         tx.onabort = () => reject(tx.error);
@@ -169,7 +170,53 @@ function session(action, user) {
 
 async function savedAccount() {
   const saved = await session('get');
+  if (saved?.token) {
+    if (saved.expires <= Date.now()) return null;
+    const receipt = saved.key && await unlockReceipt(saved.id,null,saved.key).catch(()=>null);
+    return { ...receipt,id:saved.id,username:saved.username,token:saved.token };
+  }
   return saved?.key && unlockReceipt(saved.id,null,saved.key);
+}
+
+async function pinRequest(action,data) {
+  const response = await fetch('/api/door/'+action,{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),
+    signal:AbortSignal.timeout(10000)
+  }).catch(()=>null);
+  if (response?.status === 429) throw Error('Too many attempts. Please wait before trying again.');
+  if (response?.status === 401) throw Error('Check your Prestige ID and PIN.');
+  if (!response?.ok) throw Error('Prestige account service unavailable. Please try again later.');
+  return response.json();
+}
+
+async function joinWithPin(application) {
+  const pending = localStorage.getItem(pendingKey);
+  if (pending) return {id:pending,pending:true};
+  const user = await pinRequest('register',{username:application.username});
+  const result = await registerReceipt({...application,id:user.id,password:user.receiptSecret});
+  if (!result.created) return result;
+  let signedIn = false;
+  try {
+    await session('put',{...user,sessionKey:result.sessionKey});
+    signedIn = true;
+    if (typeof BroadcastChannel === 'function') {
+      const changes = new BroadcastChannel('prestige.login');
+      changes.postMessage('changed');
+      changes.close();
+    }
+  } catch { /* Still show the PIN and allow submission if IndexedDB is blocked. */ }
+  return {id:user.id,pin:user.pin,created:true,signedIn};
+}
+
+async function signInWithPin(id,value) {
+  const pin = value.trim().toLowerCase();
+  if (!/^(?:[0-9][a-z]){2}$/.test(pin)) {
+    if (localStorage.getItem(receiptKey(id)) && value.length >= 12) return unlockReceipt(id,value);
+    throw Error('Enter your four-character PIN, like 1p5x.');
+  }
+  const user = await pinRequest('login',{id,pin});
+  const receipt = await unlockReceipt(id,user.receiptSecret).catch(()=>null);
+  return {id,username:user.username,token:user.token,expires:user.expires,sessionKey:receipt?.sessionKey};
 }
 
 async function membershipStatus(user) {

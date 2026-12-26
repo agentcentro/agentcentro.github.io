@@ -36,12 +36,12 @@
       <h1>My account</h1>
       <p id="notice" role="status">Opening your account…</p>
       <form id="login" method="post" hidden>
-        <p>You’ll stay signed in on this browser until you sign out. Sign out on shared devices. Clearing site data deletes your receipt.</p>
+        <p>Use your Prestige ID and PIN on any device. Sign out on shared devices.</p>
         <label for="member-id">Prestige ID</label>
         <input id="member-id" autocomplete="username" placeholder="XXXX-XXXX-XXXX-XXXX" required>
-        <label for="member-password">Prestige password</label>
+        <label for="member-password">Private PIN</label>
         <input id="member-password" type="password" autocomplete="current-password" required aria-describedby="password-warning">
-        <p id="password-warning">Never share your password anywhere, even with clan staff. Never use your Roblox password.</p>
+        <p id="password-warning">Enter a number, letter, number and letter. Never share your PIN, even with clan staff. Older accounts can still use their original password on the browser they joined with.</p>
         <button class="button primary">Sign In</button>
       </form>
       <div id="details" hidden>
@@ -55,12 +55,13 @@
           <a class="button primary" id="reapply" href="/join" hidden>Apply again</a>
           <a class="button primary" id="retry-email" hidden>Reopen email draft</a>
           <button class="button secondary" id="refresh">Refresh status</button>
+          <a class="button secondary" href="/door">Door</a>
           <button class="button secondary" id="logout">Sign out</button>
         </div>
       </div>
     </section>
   </main>
-  <script src="accounts.js?v=7"></script>
-  <script src="account.js?v=8"></script>
+  <script src="accounts.js?v=9"></script>
+  <script src="account.js?v=9"></script>
 </body>
 </html>

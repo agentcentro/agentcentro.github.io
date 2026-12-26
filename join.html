@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=level-picker">
+  <link rel="stylesheet" href="style.css?v=pin">
   <script src="/clean-url.js" defer></script>
 </head>
 <body class="join-page">
@@ -122,9 +122,7 @@
           <img id="profile-avatar" width="76" height="76" alt="" hidden>
           <span><strong id="profile-display"></strong><span id="profile-name"></span></span>
         </a>
-        <label for="new-password">Create a Prestige password</label>
-        <input id="new-password" type="password" autocomplete="new-password" minlength="12" maxlength="72" required aria-describedby="new-warning">
-        <p id="new-warning">Your encrypted receipt stays in this browser. Clearing site data deletes it. Save your ID and password securely. Use at least 12 characters. Never share this password anywhere, even with clan staff. Never use your Roblox password.</p>
+        <p id="new-warning">Submitting signs you in on this device. Save the private PIN shown on the next screen to sign in elsewhere.</p>
         <p id="register-error" role="alert"></p>
         <div class="join-actions">
           <button id="profile-yes" class="button secondary large" type="submit">Yes, submit</button>
@@ -135,6 +133,12 @@
       <div id="join-finished" hidden>
         <p>Save your application ID. Once approved, you’ll find it next to your username on <a href="/clanID">Clan IDs</a>.</p>
         <code id="application-id"></code>
+        <div id="pin-panel" hidden>
+          <p>Your private PIN</p>
+          <code id="application-pin"></code>
+          <p><strong>Never share your PIN, even with clan staff.</strong> It’s shown only once. Save it with your ID to sign in on another device.</p>
+          <p id="signin-status" role="status"></p>
+        </div>
         <p id="submission-status" role="status"></p>
         <div id="submission-retry" hidden>
           <button class="button secondary large" type="button">Retry submission</button>
@@ -143,11 +147,12 @@
         </div>
         <div class="join-actions">
           <a class="button secondary large" href="/account">Sign In</a>
+          <a class="button secondary large" href="/door">Door</a>
         </div>
       </div>
     </div>
   </main>
-  <script src="accounts.js?v=7"></script>
-  <script src="join.js?v=7"></script>
+  <script src="accounts.js?v=9"></script>
+  <script src="join.js?v=9"></script>
 </body>
 </html>

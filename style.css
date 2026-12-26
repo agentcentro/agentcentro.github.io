@@ -342,7 +342,7 @@ html:has(.join-page), .join-page { background: #000; }
 #profile-link { display: flex; align-items: center; gap: 16px; }
 #profile-avatar { border-radius: 50%; }
 #profile-name { display: block; color: var(--muted); }
-#application-id {
+#application-id, #application-pin {
   display: block;
   margin: 14px 0;
   color: var(--pink);
@@ -350,6 +350,9 @@ html:has(.join-page), .join-page { background: #000; }
   text-align: center;
   user-select: all;
 }
+#pin-panel { padding: 16px; margin: 16px 0; border: 1px solid #8370cd; border-radius: 12px; background: #171229; }
+#application-pin { color: #d5c9ff; font-size: 30px; letter-spacing: .16em; }
+#pin-panel strong { color: white; }
 @media (max-width: 800px) {
   .join-dialog { grid-template-columns: minmax(0, 1fr); width: min(34rem, calc(100% - 28px)); }
   .join-poster { border-radius: 17px 17px 0 0; flex-direction: row; gap: 6px; padding: 6px; border: none; }

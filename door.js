@@ -3,8 +3,6 @@
   const log = el('messages');
   const compose = el('compose');
   const input = compose.querySelector('input');
-  const pair = el('pair');
-  const secret = pair.querySelector('input');
   const channels = document.querySelectorAll('nav button');
   const drafts = new Map();
   let room = 'general', key, busy = false, latest = 0;
@@ -56,16 +54,20 @@
   const state = await membershipStatus(user).catch(() => null);
   if (state !== 'Accepted') {
     el('notice').textContent = state ? 'Chat is for approved clan members.' : 'Could not check your membership. Refresh to retry.';
+    if (state === 'Pending') {
+      el('notice').textContent = 'Your application is pending. Chat will open here once you’re approved.';
+      watchPending(() => true, async () => {
+        const next = await membershipStatus(user).catch(()=>null);
+        if (next && next !== 'Pending') reload();
+      });
+    }
     return;
   }
 
-  // Keep the private chat credential locked with the existing receipt.
-  const storage = 'prestige.door.' + user.id;
-  const cipher = iv => ({name:'AES-GCM',iv,additionalData:encoder.encode(storage)});
-  async function remember(token) {
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const data = await crypto.subtle.encrypt(cipher(iv),user.sessionKey,encoder.encode(token));
-    localStorage.setItem(storage,JSON.stringify([...iv,...new Uint8Array(data)]));
+  key = user.token;
+  if (!key) {
+    el('notice').textContent = 'This older account needs a PIN for Door. Ask a clan admin to issue one, then sign out and sign in with it.';
+    return;
   }
 
   function render(rows) {
@@ -95,22 +97,26 @@
     const sending = body !== undefined;
     const submit = compose.querySelector('button');
     if (sending) submit.disabled = true;
-    pair.querySelector('button').disabled = true;
+
     try {
       const saved = await session('get');
-      if (saved?.id !== user.id) return reload();
+      if (saved?.token !== token) return reload();
       const response = await fetch('/api/door/' + selected,{
         method:sending ? 'POST' : 'GET', body,
         headers:{Authorization:'Bearer ' + token,'X-Prestige-ID':user.id},
         signal:AbortSignal.timeout(8000)
       });
-      if (response.status === 403) {
+      if (response.status === 401 || response.status === 403) {
         key = null;
         log.replaceChildren();
         latest = 0;
         compose.hidden = true;
-        el('gate').hidden = pair.hidden = false;
-        el('notice').textContent = 'Access denied. Check your membership and private Door key.';
+        el('gate').hidden = false;
+        if (response.status === 401) {
+          if ((await session('get'))?.token === token) await session('delete');
+          return reload();
+        }
+        el('notice').textContent = 'Chat is for approved clan members.';
         return;
       }
       if (response.status === 429) {
@@ -119,9 +125,6 @@
       }
       if (!response.ok) throw Error();
       const rows = await response.json();
-      if (!key) await remember(token);
-      key = token;
-      secret.value = '';
       el('gate').hidden = true;
       compose.hidden = false;
       if (sending && selected === room && input.value === body) input.value = '';
@@ -131,7 +134,7 @@
     } catch {
       el('error').textContent = sending ? 'Send unconfirmed. Check the chat before retrying.' : 'Cannot connect to Door. Check your connection and browser storage.';
     } finally {
-      busy = submit.disabled = pair.querySelector('button').disabled = false;
+      busy = submit.disabled = false;
       if (queuedSend && key && input.value.trim()) {
         queuedSend = false;
         sync(input.value);
@@ -139,10 +142,6 @@
     }
   }
 
-  pair.onsubmit = event => {
-    event.preventDefault();
-    sync(undefined,secret.value.trim());
-  };
   compose.onsubmit = event => {
     event.preventDefault();
     if (!input.value.trim() || compose.querySelector('button').disabled) return;
@@ -153,13 +152,8 @@
     sync(input.value);
   };
   input.oninput = () => { queuedSend = false; };
-  try {
-    const bytes = new Uint8Array(JSON.parse(localStorage.getItem(storage)));
-    if (bytes.length) key = new TextDecoder().decode(await crypto.subtle.decrypt(cipher(bytes.slice(0,12)),user.sessionKey,bytes.slice(12)));
-  } catch { /* Pair again if the saved key could not be unlocked. */ }
-  el('notice').textContent = 'Enter the private Door key from your clan admin. This browser will remember it.';
-  pair.hidden = false;
-  if (key) sync();
+  el('notice').textContent = 'Connecting…';
+  sync();
   setInterval(() => { if (key && !document.hidden) sync(); },4000);
   setInterval(() => { if (!document.hidden) listAccounts(); },60000);
 })();

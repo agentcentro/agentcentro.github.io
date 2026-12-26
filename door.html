@@ -7,8 +7,8 @@
   <link rel="icon" href="assets/prestige-tab-32.png">
   <link rel="stylesheet" href="door.css">
   <script defer src="clean-url.js"></script>
-  <script defer src="accounts.js?v=7"></script>
-  <script defer src="door.js"></script>
+  <script defer src="accounts.js?v=9"></script>
+  <script defer src="door.js?v=9"></script>
 </head>
 <body>
   <header>
@@ -33,11 +33,7 @@
         <h3>Welcome to Door</h3>
         <p id="notice" role="status">Opening your account…</p>
         <a id="signin" class="primary" href="/account?next=door" hidden>Sign in to chat</a>
-        <form id="pair" hidden>
-          <input type="password" aria-label="Private Door key" placeholder="Private Door key" autocomplete="off" required maxlength="100">
-          <button class="primary">Connect</button>
-        </form>
-      </div>
+        </div>
       <p id="error" role="alert"></p>
       <form id="compose" hidden>
         <input aria-label="Message" maxlength="1000" autocomplete="off" required>

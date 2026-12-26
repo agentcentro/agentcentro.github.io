@@ -18,14 +18,14 @@
     find('#details').hidden = !user;
     form.hidden = find('#notice').hidden = !!user;
     if (!user) {
-      find('#notice').textContent = 'Sign in on the browser you used to apply.';
+      find('#notice').textContent = 'Sign in to Prestige.';
       return;
     }
     find('#username').textContent = '@' + user.username;
     find('#identifier').textContent = user.id;
     const state = await membershipStatus(user).catch(() => 'Status unavailable');
     if (active !== attempt) return;
-    if (state === 'Accepted' && location.search === '?next=door') {
+    if (user.token && location.search === '?next=door') {
       location.replace('/door');
       return;
     }
@@ -33,7 +33,7 @@
     refresh.disabled = false;
     find('#reapply').hidden = state !== 'Rejected';
     if (['Accepted','Rejected'].includes(state) && localStorage.getItem(pendingKey) === user.id) localStorage.removeItem(pendingKey);
-    if (state === 'Pending' && !localStorage.getItem('prestige.sent.' + user.id)) {
+    if (state === 'Pending' && user.profile && !localStorage.getItem('prestige.sent.' + user.id)) {
       draft.href = emailDraft(applicationMessage(user),user.id);
       draft.hidden = find('#delivery').hidden = false;
     }
@@ -49,7 +49,7 @@
     notice.textContent = 'Signing in…';
     try {
       const id = find('#member-id').value.trim().toUpperCase();
-      const user = await unlockReceipt(id,password.value);
+      const user = await signInWithPin(id,password.value);
       await session('put',user);
       updates?.postMessage('changed');
       form.reset();
@@ -65,7 +65,11 @@
   refresh.onclick = load;
   find('#logout').onclick = async () => {
     try {
+      const saved = await session('get');
       await session('delete');
+      if (saved?.token) await fetch('/api/door/logout',{
+        method:'POST',headers:{Authorization:'Bearer '+saved.token},signal:AbortSignal.timeout(3000)
+      }).catch(()=>null);
       updates?.postMessage('changed');
       location.replace('/');
     } catch {
