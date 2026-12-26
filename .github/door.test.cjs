@@ -49,7 +49,10 @@ test('Door serves clean URLs and shares only authorized channel history',async t
   const {id,pin,token} = await registration.json();
   assert.match(id,/^(?:[A-Z0-9]{4}-){3}[A-Z0-9]{4}$/);
   assert.match(pin,/^\d[a-z]\d[a-z]$/);
-  assert.equal((await request(id,token)).status,403);
+  assert.equal((await request(id,token)).status,200);
+  const pending = await (await request(id,token,'hello')).json();
+  assert.equal(pending.at(-1).username,'Player3 (pending)');
+  assert.ok((await (await request(id,token,undefined,'accounts')).json()).includes('Player3 (pending)'));
   members.set(id,'Player3');
   assert.equal((await request(id,token)).status,200);
   const other = await (await login(id,pin)).json();
@@ -63,6 +66,10 @@ test('Door serves clean URLs and shares only authorized channel history',async t
   for (let i=0;i<4;i++) assert.equal((await login(id,wrong)).status,401);
   assert.equal((await login(id,wrong)).status,429);
   assert.equal((await login(id,pin)).status,429);
+  members.set(id,null);
+  assert.equal((await request(id,other.token)).status,403);
+  assert.equal((await request(id,other.token,'blocked')).status,403);
+  assert.equal((await request(id,other.token,undefined,'accounts')).status,403);
 });
 test('Join remembers the username and a fresh browser signs in with only ID and PIN', async t => {
   const vm = require('node:vm');

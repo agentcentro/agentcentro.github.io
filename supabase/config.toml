@@ -1,0 +1,2 @@
+[functions.door]
+verify_jwt = false

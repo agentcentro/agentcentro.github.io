@@ -67,8 +67,8 @@
     try {
       const saved = await session('get');
       await session('delete');
-      if (saved?.token) await fetch('/api/door/logout',{
-        method:'POST',headers:{Authorization:'Bearer '+saved.token},signal:AbortSignal.timeout(3000)
+      if (saved?.token) await fetch(doorApi+'/logout',{
+        method:'POST',headers:doorHeaders(saved.token,saved.id),signal:AbortSignal.timeout(3000)
       }).catch(()=>null);
       updates?.postMessage('changed');
       location.replace('/');

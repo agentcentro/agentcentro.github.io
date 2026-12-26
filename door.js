@@ -32,9 +32,13 @@
 
   async function listAccounts() {
     try {
-      const response = await fetch(rosterUrl('members.txt'),{cache:'no-store',signal:AbortSignal.timeout(8000)});
+      const token = key;
+      const response = token
+        ? await fetch(doorApi+'/accounts',{headers:doorHeaders(token,user.id),signal:AbortSignal.timeout(8000)})
+        : await fetch(rosterUrl('members.txt'),{cache:'no-store',signal:AbortSignal.timeout(8000)});
       if (!response.ok) throw Error();
-      const names = (await response.text()).split(/\r?\n/).map(line => line.split(' | ')[1]).filter(Boolean);
+      const names = token ? await response.json() : (await response.text()).split(/\r?\n/).map(line => line.split(' | ')[1]).filter(Boolean);
+      if (token !== key) return;
       el('count').textContent = names.length;
       el('members').replaceChildren(...names.sort().map(name => {
         const item = document.createElement('li');
@@ -52,23 +56,16 @@
   }
   el('account').textContent = '@' + user.username;
   const state = await membershipStatus(user).catch(() => null);
-  if (state !== 'Accepted') {
-    el('notice').textContent = state ? 'Chat is for approved clan members.' : 'Could not check your membership. Refresh to retry.';
-    if (state === 'Pending') {
-      el('notice').textContent = 'Your application is pending. Chat will open here once you’re approved.';
-      watchPending(() => true, async () => {
-        const next = await membershipStatus(user).catch(()=>null);
-        if (next && next !== 'Pending') reload();
-      });
-    }
+  if (state === 'Rejected' || state === 'BANNED!') {
+    el('notice').textContent = 'This application no longer has access to Door.';
     return;
   }
-
   if (!user.token) {
     await upgradeAccount(user);
     return;
   }
   key = user.token;
+  listAccounts();
 
   async function upgradeAccount(member) {
     const profileId = member.profile?.match(/\/users\/(\d+)/)?.[1];
@@ -82,7 +79,7 @@
     link.hidden = true;
     el('retry').onclick = reload;
     async function request(data) {
-      return fetch('/api/door/upgrade',{
+      return fetch(doorApi+'/upgrade',{
         method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({id:member.id,...data}),signal:AbortSignal.timeout(10000)
       });
@@ -185,9 +182,9 @@
     try {
       const saved = await session('get');
       if (saved?.token !== token) return reload();
-      const response = await fetch('/api/door/' + selected,{
+      const response = await fetch(doorApi+'/' + selected,{
         method:sending ? 'POST' : 'GET', body,
-        headers:{Authorization:'Bearer ' + token,'X-Prestige-ID':user.id},
+        headers:doorHeaders(token,user.id),
         signal:AbortSignal.timeout(8000)
       });
       if (response.status === 401 || response.status === 403) {
@@ -200,7 +197,9 @@
           if ((await session('get'))?.token === token) await session('delete');
           return reload();
         }
-        el('notice').textContent = 'Chat is for approved clan members.';
+        el('members').replaceChildren();
+        el('count').textContent = '';
+        el('notice').textContent = 'This application no longer has access to Door.';
         return;
       }
       if (response.status === 429) {

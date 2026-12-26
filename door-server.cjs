@@ -20,15 +20,19 @@ function servePage(req,res) {
   return true;
 }
 
-function roster() {
-  const blocked = read('unauthID.html').match(/<script[^>]*id="ids"[^>]*>([^<]*)<\/script>/)[1];
-  const excluded = new Set(blocked.split(/\s+/));
-  for (const line of read('decisions.txt').split(/\r?\n/)) excluded.add(line.split(' | ')[0]);
+function roster(load = read) {
+  const blocked = load('unauthID.html').match(/<script[^>]*id="ids"[^>]*>([^<]*)<\/script>/)[1];
   const members = new Map();
-  for (const line of read('members.txt').split(/\r?\n/)) {
+  for (const line of load('members.txt').split(/\r?\n/)) {
     const [id,name] = line.split(' | ');
-    if (name && !excluded.has(id)) members.set(id,name);
+    if (name) members.set(id,name);
   }
+  // An absent ID is pending. Explicit denials override the approved roster.
+  for (const line of load('decisions.txt').split(/\r?\n/)) {
+    const [id,state] = line.split(' | ');
+    if (state === 'Rejected' || state === 'BANNED!') members.set(id,null);
+  }
+  for (const id of blocked.trim().split(/\s+/)) if (id) members.set(id,null);
   return members;
 }
 
@@ -60,6 +64,7 @@ function openDoor(file, getMembers = roster, readProfile = robloxProfile) {
       failures INTEGER DEFAULT 0, retry INTEGER DEFAULT 0, lastPost INTEGER DEFAULT 0);
     CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, id TEXT, expires INTEGER);
     CREATE INDEX IF NOT EXISTS devices ON sessions(id);
+    CREATE TABLE IF NOT EXISTS approved (id TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS messages (seq INTEGER PRIMARY KEY, room TEXT, username TEXT, body TEXT, sent INTEGER);
     CREATE INDEX IF NOT EXISTS history ON messages(room,seq);
   `);
@@ -74,6 +79,7 @@ function openDoor(file, getMembers = roster, readProfile = robloxProfile) {
   function issue(id) {
     const username = getMembers().get(id);
     if (!username) throw Error('Approved ID required');
+    db.prepare('INSERT OR IGNORE INTO approved VALUES(?)').run(id);
     return setPin(id,username);
   }
   function signIn(id,username) {
@@ -85,6 +91,17 @@ function openDoor(file, getMembers = roster, readProfile = robloxProfile) {
   }
 
   let registrations = [];
+  function chatIdentity(account,members) {
+    const name = members.get(account.id);
+    if (name === null) return null;
+    if (name) {
+      if (name.toLowerCase() !== account.username.toLowerCase()) return null;
+      db.prepare('INSERT OR IGNORE INTO approved VALUES(?)').run(account.id);
+      return name;
+    }
+    if (db.prepare('SELECT 1 FROM approved WHERE id=?').get(account.id)) return null;
+    return account.username + ' (pending)';
+  }
   // Only the original browser gets the private ticket. The public code alone
   // must never be sufficient to claim an account.
   const challenges = new Map();
@@ -131,6 +148,7 @@ function openDoor(file, getMembers = roster, readProfile = robloxProfile) {
         return reply(409);
       }
       const pin = setPin(id,username);
+      db.prepare('INSERT OR IGNORE INTO approved VALUES(?)').run(id);
       const user = signIn(id,username);
       if (legacyKeys) db.prepare('DELETE FROM keys WHERE id=?').run(id);
       db.exec('COMMIT');
@@ -146,7 +164,7 @@ function openDoor(file, getMembers = roster, readProfile = robloxProfile) {
       res.end(JSON.stringify(data));
     }
     try {
-      const key = req.headers.authorization?.match(/^Bearer ([\w-]{43})$/)?.[1];
+      const key = req.headers['x-door-session'] || req.headers.authorization?.match(/^Bearer ([\w-]{43})$/)?.[1];
       if (req.url === '/api/door/logout' && req.method === 'POST') {
         if (key) db.prepare('DELETE FROM sessions WHERE hash=?').run(digest(key));
         return reply(200);
@@ -186,21 +204,32 @@ function openDoor(file, getMembers = roster, readProfile = robloxProfile) {
         db.prepare('UPDATE accounts SET failures=0,retry=0 WHERE id=?').run(id);
         return reply(200,signIn(id,user.username));
       }
-      const room = req.url.match(/^\/api\/door\/(general|matches|off-topic)$/)?.[1];
+      const room = req.url.match(/^\/api\/door\/(general|matches|off-topic|accounts)$/)?.[1];
       if (!room && req.method === 'GET' && servePage(req,res)) return;
       if (!room) return reply(404);
       if (!['GET','POST'].includes(req.method)) return reply(405);
       const account = key && db.prepare('SELECT id,username FROM sessions JOIN accounts USING(id) WHERE hash=? AND expires>?').get(digest(key),Date.now());
       if (!account) return reply(401);
-      const username = account && getMembers().get(account.id);
-      if (!username || username.toLowerCase() !== account.username.toLowerCase() ||
-          account.id !== req.headers['x-prestige-id']) return reply(403);
+      const members = getMembers();
+      let username = chatIdentity(account,members);
+      if (!username || account.id !== req.headers['x-prestige-id']) return reply(403);
+      if (room === 'accounts') {
+        if (req.method !== 'GET') return reply(405);
+        const names = new Set([...members.values()].filter(Boolean));
+        for (const user of db.prepare('SELECT id,username FROM accounts').all()) {
+          const label = chatIdentity(user,members);
+          if (label) names.add(label);
+        }
+        return reply(200,[...names].sort());
+      }
       if (req.method === 'POST') {
         if (!(Number(req.headers['content-length']) <= 4000)) return reply(413);
         const chunks = [];
         for await (const chunk of req) chunks.push(chunk);
         const body = Buffer.concat(chunks).toString().trim();
         if (!body || body.length > 1000) return reply(400);
+        username = chatIdentity(account,getMembers());
+        if (!username) return reply(403);
         const now = Date.now();
         const update = db.prepare('UPDATE accounts SET lastPost=? WHERE id=? AND lastPost<=? AND EXISTS (SELECT 1 FROM sessions WHERE hash=?)');
         if (!update.run(now,account.id,now-800,digest(key)).changes) return reply(429);
