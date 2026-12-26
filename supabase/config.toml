@@ -1,2 +1,2 @@
-[functions.door]
+[functions.accounts]
 verify_jwt = false

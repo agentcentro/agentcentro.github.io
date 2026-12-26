@@ -25,10 +25,6 @@
     find('#identifier').textContent = user.id;
     const state = await membershipStatus(user).catch(() => 'Status unavailable');
     if (active !== attempt) return;
-    if (location.search === '?next=door') {
-      location.replace('/door');
-      return;
-    }
     status.textContent = status.dataset.state = state;
     refresh.disabled = false;
     find('#reapply').hidden = state !== 'Rejected';
@@ -67,8 +63,8 @@
     try {
       const saved = await session('get');
       await session('delete');
-      if (saved?.token) await fetch(doorApi+'/logout',{
-        method:'POST',headers:doorHeaders(saved.token,saved.id),signal:AbortSignal.timeout(3000)
+      if (saved?.token) await fetch(accountApi+'/logout',{
+        method:'POST',headers:accountHeaders(saved.token,saved.id),signal:AbortSignal.timeout(3000)
       }).catch(()=>null);
       updates?.postMessage('changed');
       location.replace('/');

@@ -1,7 +1,7 @@
 // Set this to the deployed Supabase Edge Function URL for the public site.
-const doorApi = '/api/door';
-function doorHeaders(token,id) {
-  return { 'X-Door-Session':token,'X-Prestige-ID':id };
+const accountApi = '/api/accounts';
+function accountHeaders(token,id) {
+  return { 'X-Account-Session':token,'X-Prestige-ID':id };
 }
 
 const pendingKey = 'prestige.pending.v1';
@@ -185,7 +185,7 @@ async function savedAccount() {
 }
 
 async function pinRequest(action,data) {
-  const response = await fetch(doorApi+'/'+action,{
+  const response = await fetch(accountApi+'/'+action,{
     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),
     signal:AbortSignal.timeout(10000)
   }).catch(()=>null);
