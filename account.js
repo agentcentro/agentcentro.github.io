@@ -25,6 +25,10 @@
     find('#identifier').textContent = user.id;
     const state = await membershipStatus(user).catch(() => 'Status unavailable');
     if (active !== attempt) return;
+    if (state === 'Accepted' && location.search === '?next=door') {
+      location.replace('/door');
+      return;
+    }
     status.textContent = status.dataset.state = state;
     refresh.disabled = false;
     find('#reapply').hidden = state !== 'Rejected';

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Door · Prestige</title>
+  <link rel="icon" href="assets/prestige-tab-32.png">
+  <link rel="stylesheet" href="door.css">
+  <script defer src="clean-url.js"></script>
+  <script defer src="accounts.js?v=7"></script>
+  <script defer src="door.js"></script>
+</head>
+<body>
+  <header>
+    <a href="/" class="brand"><img src="assets/prestige-hat.png" alt="" width="32" height="32">Prestige</a>
+    <h1>Door</h1>
+    <a href="/account" id="account">Sign in</a>
+  </header>
+  <main>
+    <nav aria-label="Channels">
+      <h2>Channels</h2>
+      <button aria-pressed="true">general</button>
+      <button aria-pressed="false">matches</button>
+      <button aria-pressed="false">off-topic</button>
+    </nav>
+    <section aria-labelledby="room">
+      <h2 id="room">general</h2>
+      <div id="messages" role="log" aria-label="Messages" tabindex="0"></div>
+      <div id="gate">
+        <svg width="48" height="48" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 40h30M13 40V8h22v32M13 8l16 5v31l-16-4z"/><circle cx="24" cy="27" r="1"/>
+        </svg>
+        <h3>Welcome to Door</h3>
+        <p id="notice" role="status">Opening your account…</p>
+        <a id="signin" class="primary" href="/account?next=door" hidden>Sign in to chat</a>
+        <form id="pair" hidden>
+          <input type="password" aria-label="Private Door key" placeholder="Private Door key" autocomplete="off" required maxlength="100">
+          <button class="primary">Connect</button>
+        </form>
+      </div>
+      <p id="error" role="alert"></p>
+      <form id="compose" hidden>
+        <input aria-label="Message" maxlength="1000" autocomplete="off" required>
+        <button class="primary">Send</button>
+      </form>
+    </section>
+    <aside>
+      <h2>Accounts <span id="count"></span></h2>
+      <ul id="members"></ul>
+    </aside>
+  </main>
+</body>
+</html>
