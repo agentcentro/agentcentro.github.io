@@ -63,7 +63,7 @@
     try {
       await session('delete');
       updates?.postMessage('changed');
-      location.replace('index.html');
+      location.replace('/');
     } catch {
       find('#notice').hidden = false;
       find('#notice').textContent = 'Sign-out failed. Allow site storage and try again.';

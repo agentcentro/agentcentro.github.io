@@ -1,6 +1,6 @@
 (() => {
   if (location.hash === '#signin') {
-    location.replace('account.html');
+    location.replace('/account');
     return;
   }
   const link = document.querySelector('#sign-in');

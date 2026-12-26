@@ -27,10 +27,11 @@
       box-shadow: 0 0 14px color-mix(in srgb,var(--dot,#9290a5) 40%, transparent); }
     .actions { display: flex; flex-wrap: wrap; gap: 10px; }
   </style>
+  <script src="/clean-url.js" defer></script>
 </head>
 <body>
   <main>
-    <a class="brand" href="index.html"><img src="assets/prestige-hat.png" alt="">Prestige</a>
+    <a class="brand" href="/"><img src="assets/prestige-hat.png" alt="">Prestige</a>
     <section>
       <h1>My account</h1>
       <p id="notice" role="status">Opening your account…</p>
@@ -51,7 +52,7 @@
         </dl>
         <p id="delivery" hidden>Email delivery is unconfirmed. Only resend if needed.</p>
         <div class="actions">
-          <a class="button primary" id="reapply" href="join.html" hidden>Apply again</a>
+          <a class="button primary" id="reapply" href="/join" hidden>Apply again</a>
           <a class="button primary" id="retry-email" hidden>Reopen email draft</a>
           <button class="button secondary" id="refresh">Refresh status</button>
           <button class="button secondary" id="logout">Sign out</button>
@@ -59,7 +60,7 @@
       </div>
     </section>
   </main>
-  <script src="accounts.js?v=6"></script>
-  <script src="account.js?v=6"></script>
+  <script src="accounts.js?v=7"></script>
+  <script src="account.js?v=7"></script>
 </body>
 </html>

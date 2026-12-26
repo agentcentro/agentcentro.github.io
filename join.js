@@ -324,7 +324,7 @@ async function checkPending() {
   } catch (error) {
     checking.textContent = error.message + ' Reload to try again.';
     const home = document.createElement('a');
-    home.href = 'index.html';
+    home.href = '/';
     home.textContent = ' Back to Prestige';
     checking.append(home);
   }

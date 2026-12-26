@@ -10,11 +10,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=level-picker">
+  <script src="/clean-url.js" defer></script>
 </head>
 <body class="join-page">
   <header class="site-header">
     <div class="nav-inner">
-      <a class="brand" href="index.html" aria-label="Prestige home"><img src="assets/prestige-hat.png" width="31" height="31" alt="">Prestige</a>
+      <a class="brand" href="/" aria-label="Prestige home"><img src="assets/prestige-hat.png" width="31" height="31" alt="">Prestige</a>
       <span class="nav-location">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H5v16h14V5h-4M9 3h6v4H9zM9 14l2 2 4-5"/></svg>
         Clan application
@@ -66,7 +67,7 @@
           <button class="button secondary large" type="submit">Open application
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
           </button>
-          <a class="button secondary large" href="index.html">Back to Prestige</a>
+          <a class="button secondary large" href="/">Back to Prestige</a>
         </div>
       </form>
       <form id="join-application" hidden>
@@ -97,7 +98,7 @@
           <button class="button secondary large" type="submit">Next
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
           </button>
-          <a class="button secondary large" href="index.html">Back to Prestige</a>
+          <a class="button secondary large" href="/">Back to Prestige</a>
         </div>
       </form>
       <form id="description-form" hidden>
@@ -113,7 +114,7 @@
         <p id="lookup-status" role="status"></p>
         <div class="join-actions">
           <button class="button secondary large" type="submit">Confirm</button>
-          <a class="button secondary large" href="index.html">Back to Prestige</a>
+          <a class="button secondary large" href="/">Back to Prestige</a>
         </div>
       </form>
       <form id="profile-review" method="dialog" hidden>
@@ -132,7 +133,7 @@
         <p id="submission-notice">Confirming prepares your application to email to Prestige.</p>
       </form>
       <div id="join-finished" hidden>
-        <p>Save your application ID. Once approved, you’ll find it next to your username on <a href="clanID.html">Clan IDs</a>.</p>
+        <p>Save your application ID. Once approved, you’ll find it next to your username on <a href="/clanID">Clan IDs</a>.</p>
         <code id="application-id"></code>
         <p id="submission-status" role="status"></p>
         <div id="submission-retry" hidden>
@@ -141,12 +142,12 @@
           <p>If you email it yourself, check the draft and press Send.</p>
         </div>
         <div class="join-actions">
-          <a class="button secondary large" href="account.html">Sign In</a>
+          <a class="button secondary large" href="/account">Sign In</a>
         </div>
       </div>
     </div>
   </main>
-  <script src="accounts.js?v=6"></script>
-  <script src="join.js?v=6"></script>
+  <script src="accounts.js?v=7"></script>
+  <script src="join.js?v=7"></script>
 </body>
 </html>

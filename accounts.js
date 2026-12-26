@@ -175,7 +175,7 @@ async function savedAccount() {
 async function membershipStatus(user) {
   const decision = (await applicationDecisions()).get(user.id);
   if (decision === 'BANNED!') return decision;
-  const response = await fetch('unauthID.html', {cache:'no-store',signal:AbortSignal.timeout(8000)});
+  const response = await fetch('/unauthID', {cache:'no-store',signal:AbortSignal.timeout(8000)});
   if (!response.ok) throw new Error('Unauthorized IDs unavailable');
   const page = new DOMParser().parseFromString(await response.text(),'text/html');
   const ids = page.querySelector('script#ids[type="text/plain"]');

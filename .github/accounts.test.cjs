@@ -103,7 +103,7 @@ test('a new page restores the account until explicit sign-out', async () => {
   const {id} = await first.context.registerReceipt({username:'Member1',password});
   for (const file of ['index.html','join.html']) {
     const html = fs.readFileSync(file,'utf8');
-    assert.match(html,/href="account.html">Sign In<\/a>/);
+    assert.match(html,/href="\/account">Sign In<\/a>/);
     assert.doesNotMatch(html,/<dialog id="account"/);
   }
   vm.runInContext(fs.readFileSync('account.js','utf8'),first.context);
@@ -121,7 +121,7 @@ test('a new page restores the account until explicit sign-out', async () => {
   let members = '';
   let decisions = '';
   next.context.DOMParser = IdParser;
-  next.context.fetch = async url => new Response(url === 'unauthID.html' ? banned : url === 'decisions.txt' ? decisions : members);
+  next.context.fetch = async url => new Response(url === '/unauthID' ? banned : url === 'decisions.txt' ? decisions : members);
   vm.runInContext(fs.readFileSync('account.js','utf8'),next.context);
   async function checkStatus(expected) {
     await next.find('#refresh').onclick();
