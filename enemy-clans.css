@@ -1,0 +1,240 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #070202; color: #fffafa; font-family: Inter, Arial, sans-serif; }
+
+.liquid {
+  position: fixed;
+  inset: -15%;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -1;
+  background: radial-gradient(ellipse, #62000024, transparent 55%), #070202;
+}
+.liquid > div {
+  position: absolute;
+  mix-blend-mode: screen;
+  background: radial-gradient(ellipse at 45% 45%, #ff3434, #ed0b0ba6 30%, #af000040 55%, transparent 75%);
+  filter: blur(70px);
+  opacity: .45;
+  animation: var(--path) ease-in-out infinite alternate,
+             liquidMorph var(--morph) ease-in-out infinite alternate,
+             liquidPulse var(--pulse) ease-in-out infinite;
+}
+.liquid > div:nth-child(1) {
+  width: 560px; height: 480px; left: -170px; top: -140px;
+  --path: driftLeft 20s; --morph: 11s; --pulse: 6s;
+}
+.liquid > div:nth-child(2) {
+  width: 500px; height: 430px; right: -150px; top: 20%;
+  --path: driftRight 23s; --morph: 13s; --pulse: 7s;
+}
+.liquid > div:nth-child(3) {
+  width: 600px; height: 500px; left: 15%; bottom: -220px;
+  --path: driftBottom 21s; --morph: 14s; --pulse: 6.5s;
+}
+.liquid > div:nth-child(4) {
+  width: 480px; height: 420px; left: 38%; top: 38%;
+  --path: driftCenter 25s; --morph: 15s; --pulse: 8s;
+  background: radial-gradient(ellipse, #ae1010, #81000070 40%, transparent 75%);
+}
+.liquid::after {
+  content: "";
+  position: absolute;
+  inset: -20%;
+  background: radial-gradient(ellipse at 20% 20%, #ff262622, transparent 35%),
+              radial-gradient(ellipse at 75% 75%, #ff00001a, transparent 40%);
+  animation: liquidBlend 18s ease-in-out infinite alternate;
+}
+
+nav {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: 75px;
+  padding: 0 7%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #080202aa;
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid #ff66661f;
+}
+strong { font-size: 22px; letter-spacing: -.04em; }
+strong span { color: #ff4545; }
+a, .badge {
+  padding: 11px 20px;
+  border-radius: 10px;
+  background: #ff333314;
+  border: 1px solid #ff56563d;
+  color: #ffbaba;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: .25s ease;
+}
+a:hover, a:focus-visible {
+  background: #ff33332a;
+  border-color: #ff555590;
+  transform: translateY(-2px);
+  box-shadow: 0 10px 35px #ff111122;
+}
+main { padding: 150px 20px 60px; text-align: center; }
+header { animation: fadeUp .8s ease; }
+.badge {
+  display: inline-block;
+  padding: 7px 13px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  box-shadow: 0 0 30px #ff33331a;
+}
+h1 {
+  width: fit-content;
+  margin: 20px auto 52px;
+  font-size: clamp(40px, 8vw, 82px);
+  line-height: 1.1;
+  font-weight: 900;
+  letter-spacing: -.055em;
+  background: linear-gradient(90deg, #ff9999, #ff4141, #ff8585, #ff2929) 0 50% / 300% 100%;
+  background-clip: text;
+  color: transparent;
+  animation: cardShimmer 7s ease-in-out infinite;
+}
+ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 380px));
+  justify-content: center;
+  gap: 15px;
+  list-style: none;
+  max-width: 1170px;
+  margin: auto;
+  animation: fadeUp .7s .12s ease backwards;
+}
+li {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 32px 25px;
+  border-radius: 17px;
+  background: linear-gradient(135deg, #370909a6, #170404bb);
+  border: 1px solid #ff66664d;
+  transition: transform .35s, border-color .35s, box-shadow .35s;
+}
+li::before, li::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+}
+li::before {
+  width: 260px; height: 260px;
+  right: -120px; bottom: -140px;
+  background: radial-gradient(ellipse, #ff4040, #ff000080 40%, transparent 72%);
+  filter: blur(45px);
+  opacity: .18;
+  transition: opacity .45s;
+  animation: cardGlow 10s ease-in-out infinite alternate;
+}
+li::after {
+  inset: 0;
+  background: linear-gradient(125deg, transparent 25%, #ff55551c, transparent 75%) 0 50% / 300% 300%;
+  animation: cardShimmer 9s ease-in-out infinite;
+}
+li:hover {
+  transform: translateY(-8px) scale(1.015);
+  border-color: #ff5151a6;
+  box-shadow: 0 18px 55px #ff000024;
+}
+li:hover::before { opacity: .42; }
+svg {
+  width: 48px;
+  color: #ff5353;
+  filter: drop-shadow(0 0 12px #ff000080);
+  animation: iconFloat 3s ease-in-out infinite;
+}
+h2 { margin: 15px 0 8px; font-size: 26px; letter-spacing: -.04em; }
+p { color: #ffcece; line-height: 1.6; font-size: 15px; }
+
+@keyframes driftLeft {
+  0% { transform: translate3d(0, 0, 0) scale(0.85) rotate(-5deg); }
+  25% { transform: translate3d(20vw, 8vh, 0) scale(1.08) rotate(8deg); }
+  50% { transform: translate3d(35vw, 30vh, 0) scale(1.22) rotate(-4deg); }
+  75% { transform: translate3d(12vw, 50vh, 0) scale(0.95) rotate(10deg); }
+  100% { transform: translate3d(-5vw, 25vh, 0) scale(1.08) rotate(-8deg); }
+}
+
+@keyframes driftRight {
+  0% { transform: translate3d(0, 0, 0) scale(0.9) rotate(5deg); }
+  25% { transform: translate3d(-18vw, 12vh, 0) scale(1.12) rotate(-8deg); }
+  50% { transform: translate3d(-35vw, 35vh, 0) scale(0.95) rotate(5deg); }
+  75% { transform: translate3d(-20vw, 50vh, 0) scale(1.2) rotate(-6deg); }
+  100% { transform: translate3d(5vw, 25vh, 0) scale(0.9) rotate(8deg); }
+}
+
+@keyframes driftBottom {
+  0% { transform: translate3d(0, 0, 0) scale(0.85) rotate(-5deg); }
+  25% { transform: translate3d(20vw, -10vh, 0) scale(1.15) rotate(8deg); }
+  50% { transform: translate3d(40vw, -25vh, 0) scale(1.25) rotate(-5deg); }
+  75% { transform: translate3d(15vw, -40vh, 0) scale(0.95) rotate(10deg); }
+  100% { transform: translate3d(-15vw, -20vh, 0) scale(1.08) rotate(-8deg); }
+}
+
+@keyframes driftCenter {
+  0% { transform: translate3d(0, 0, 0) scale(0.85) rotate(0deg); }
+  25% { transform: translate3d(-15vw, 12vh, 0) scale(1.15) rotate(10deg); }
+  50% { transform: translate3d(10vw, 25vh, 0) scale(1.25) rotate(-8deg); }
+  75% { transform: translate3d(25vw, -5vh, 0) scale(0.95) rotate(7deg); }
+  100% { transform: translate3d(-10vw, -20vh, 0) scale(1.1) rotate(-5deg); }
+}
+
+@keyframes liquidMorph {
+  0% { border-radius: 45% 55% 60% 40% / 55% 45% 55% 45%; }
+  20% { border-radius: 65% 35% 45% 55% / 40% 60% 50% 50%; }
+  40% { border-radius: 35% 65% 55% 45% / 65% 35% 60% 40%; }
+  60% { border-radius: 55% 45% 35% 65% / 45% 55% 65% 35%; }
+  80% { border-radius: 40% 60% 70% 30% / 60% 40% 45% 55%; }
+  100% { border-radius: 60% 40% 50% 50% / 35% 65% 55% 45%; }
+}
+
+@keyframes liquidPulse {
+  0% { opacity: 0.35; filter: blur(85px) saturate(130%) brightness(0.85); }
+  50% { opacity: 0.62; filter: blur(62px) saturate(175%) brightness(1.25); }
+  100% { opacity: 0.4; filter: blur(78px) saturate(145%) brightness(0.95); }
+}
+
+@keyframes liquidBlend {
+  0% { transform: scale(1) rotate(0deg); }
+  50% { transform: scale(1.12) rotate(5deg); }
+  100% { transform: scale(1.04) rotate(-5deg); }
+}
+
+@keyframes cardGlow {
+  0% { transform: translate(20px, 20px) scale(0.8) rotate(0deg); border-radius: 60% 40% 50% 50%; }
+  50% { transform: translate(-90px, -70px) scale(1.2) rotate(120deg); border-radius: 35% 65% 60% 40%; }
+  100% { transform: translate(10px, -30px) scale(0.95) rotate(240deg); border-radius: 55% 45% 35% 65%; }
+}
+
+@keyframes cardShimmer {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes fadeUp { from { opacity: 0; transform: translateY(25px); } to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes iconFloat { 0%,
+  100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+@media (max-width: 520px) {
+  nav { padding: 0 20px; }
+  .liquid > div { max-width: 85vw; max-height: 80vw; }
+  .liquid > div:nth-child(4) { left: 10%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  li:hover, a:hover, a:focus-visible { transform: none; }
+}
+

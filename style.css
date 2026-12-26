@@ -113,6 +113,8 @@ body::before{content:'';position:fixed;inset:0;z-index:-3;pointer-events:none;ba
 :is(.hero,.join-actions) .primary:hover{background:#fff;box-shadow:0 15px 35px #c59bff20}
 .secondary{background:#ffffff0b;color:#e6dfee;border:1px solid #ffffff17}
 .secondary:hover{background:linear-gradient(90deg,#a46aff19,#7045dc14);border-color:#ba96ff66}
+.enemy-link{color:#ffaaaa;background:#ff404014;border-color:#ff555557}
+.enemy-link:hover{background:#ff404029;border-color:#ff6868}
 .large{padding:14px 21px;min-height:49px}
 h2,.section-heading h2{font-family:Inter,Arial,sans-serif;font-weight:900;font-size:38px;letter-spacing:-1.5px;line-height:1.17}
 .section-wrap{padding:80px 7% 35px;max-width:1320px}
