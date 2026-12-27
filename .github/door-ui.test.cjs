@@ -1,0 +1,48 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const {JSDOM} = require('jsdom');
+
+test('Door opens over Join, posts plain text and clears on loss of access', async t=>{
+  const {window:w}=new JSDOM(fs.readFileSync('join.html','utf8'),{runScripts:'outside-only'});
+  t.after(()=>w.close());
+  const find=selector=>w.document.querySelector(selector);
+  const tick=()=>new Promise(resolve=>setImmediate(resolve));
+  const room=find('#door');
+  room.showModal=()=>room.open=true;
+  room.close=()=>{room.open=false;room.onclose();};
+  let user, blocked=false;
+  const messages=[];
+  w.session=async()=>user;
+  w.accountApi='/api/accounts';
+  w.accountHeaders=token=>({'X-Account-Session':token});
+  w.fetch=async(url,options)=>{
+    assert.equal(url,'/api/accounts/door');
+    assert.equal(options.headers['X-Account-Session'],user.token);
+    if(blocked) return new Response(null,{status:403});
+    const payload=JSON.parse(options.body);
+    if(payload.op==='send') messages.push({...user,text:payload.text,sent:new Date().toISOString()});
+    return Response.json({...user,messages});
+  };
+  w.eval(fs.readFileSync('door.js','utf8'));
+  find('#enter-door').click();
+  await tick();
+  assert.equal(find('#door-login').hidden,false);
+  user={token:'test',username:'Player',status:'Waiting',expires:Date.now()+60000};
+  w.dispatchEvent(new w.Event('focus'));
+  await tick();
+  assert.equal(find('#door-user span').textContent,'Waiting');
+  find('#door-compose input').value='<img src=x>';
+  find('#door-compose button').click();
+  await tick();
+  assert.equal(find('#door-feed p').textContent,'<img src=x>');
+  assert.equal(find('#door-feed img'),null);
+  assert.equal(find('#door-feed button'),null);
+  blocked=true;
+  w.dispatchEvent(new w.Event('focus'));
+  await tick();
+  assert.equal(find('#door-feed').textContent,'');
+  assert.equal(find('#door-controls').hidden,true);
+  find('#leave-door').click();
+  assert.equal(room.open,false);
+});

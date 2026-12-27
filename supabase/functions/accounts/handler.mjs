@@ -18,20 +18,35 @@ function applicationId() {
   return id;
 }
 
-export function accountHandler(secret,rpc) {
+export function accountHandler(secret,rpc,roster) {
   const mac = value=>createHmac('sha256',secret).update(value).digest('hex');
   return async req=>{
     if (req.method==='OPTIONS') return new Response(null,{headers});
     try {
       const action = new URL(req.url).pathname.split('/').pop();
-      if (!['login','register','logout'].includes(action)) return reply(404);
+      if (!['login','register','logout','door'].includes(action)) return reply(404);
       if (req.method!=='POST') return reply(405);
       if (Number(req.headers.get('content-length'))>4000) return reply(413);
       const q = {action};
-      if (action==='logout') {
+      if (action==='logout' || action==='door') {
         const token=req.headers.get('x-account-session');
         if (!token || !/^[\w-]{43}$/.test(token)) return reply(401);
         q.hash=mac('session:'+token);
+        if (action==='door') {
+          let data;
+          try { data=await req.json(); } catch { return reply(400); }
+          if (data?.op==='send') {
+            if (typeof data.text!=='string' || !data.text.trim() || data.text.length>500) return reply(400);
+            q.text=data.text.trim();
+          } else if (['ban','reject'].includes(data?.op)) {
+            if (typeof data.target!=='string' || !/^(?:[A-Z0-9]{4}-){3}[A-Z0-9]{4}$/.test(data.target)) return reply(400);
+            q.target=data.target;
+          } else if (data?.op!=='read') return reply(400);
+          q.op=data.op;
+          q.roster=await roster();
+          const result=await rpc(q);
+          return reply(result.status,result.data);
+        }
         return reply((await rpc(q)).status);
       }
       let data;

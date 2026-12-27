@@ -1,5 +1,7 @@
-// Set this to the deployed Supabase Edge Function URL for the public site.
-const accountApi = '/api/accounts';
+const accountApi = typeof location !== 'undefined' &&
+  ['prestigeclan.com','www.prestigeclan.com','agentcentro.github.io'].includes(location.hostname)
+  ? 'https://kmfhsebmoxbrcppxhiuk.supabase.co/functions/v1/accounts'
+  : '/api/accounts';
 function accountHeaders(token,id) {
   return { 'X-Account-Session':token,'X-Prestige-ID':id };
 }

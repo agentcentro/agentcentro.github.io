@@ -44,6 +44,30 @@ disabled for the custom PIN endpoints. Set accountApi in accounts.js to
 https://PROJECT_REF.supabase.co/functions/v1/accounts before publishing.
 Keep all private keys on the server.
 
+### Door on Join Clan
+
+Apply `supabase/migrations/202612270001_door.sql` after the accounts migration
+in the same Supabase project. Redeploy with `supabase functions deploy accounts`
+from the linked project, keeping the existing ACCOUNT_SECRET. If your site
+proxies /api/accounts, forward POST and OPTIONS for /api/accounts/door to
+/functions/v1/accounts/door with X-Account-Session intact. The local SQLite
+server only serves the chat assets. Door needs the Supabase backend.
+
+The moderator needs a real Prestige PIN account with ID
+`3EPE-A88B-HUHY-2JP2`. A roster entry or browser-only receipt cannot sign in
+to Door. The function reads members.txt, decisions.txt and unauthID.html
+from main and caches them for 30 seconds. Waiting and approved players
+can chat. Door displays the latest 60 visible posts and refreshes every
+3.5 seconds while open. Older posts remain stored in Supabase.
+
+Reject and Ban on a message both block that ID across sessions and hide
+its posts. A ban cannot be downgraded by rejecting the same account.
+Neither action changes the clan application or blocks a separate account.
+Only a database administrator can remove a block in prestige_account.door_blocks.
+
+Run `node --test .github/door.test.cjs .github/door-ui.test.cjs` with
+`@electric-sql/pglite` and `jsdom` installed for local checks.
+
 ### Local account service
 
 With Node 24+, set ACCOUNT_DB to a private SQLite path outside this repo

@@ -1,0 +1,5 @@
+.temp/
+.branches/
+.env
+functions/.env
+functions/*/.env

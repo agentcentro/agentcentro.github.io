@@ -12,7 +12,7 @@ const digest = key => createHash('sha256').update(key).digest('hex');
 function servePage(req,res) {
   let file = req.url.split('?')[0].slice(1) || 'index';
   if (/^(index|account|join|unauthID)$/.test(file)) file += '.html';
-  if (!/^(?:(?:index|account|join|unauthID)\.html|(?:account|accounts|join|clean-url|login|script|id-list)\.js|(?:style|id-list)\.css|(?:members|decisions)\.txt|assets\/prestige-(?:hat|tab-32)\.png)$/.test(file)) return false;
+  if (!/^(?:(?:index|account|join|unauthID)\.html|(?:account|accounts|door|join|clean-url|login|script|id-list)\.js|(?:style|door|id-list)\.css|(?:members|decisions)\.txt|assets\/prestige-(?:hat|tab-32)\.png)$/.test(file)) return false;
   const types = {js:'text/javascript',html:'text/html',css:'text/css',txt:'text/plain',png:'image/png'};
   const data = readFileSync(path.join(__dirname,file));
   res.writeHead(200,{'Content-Type':types[file.split('.').pop()],'Cache-Control':'no-store'});
