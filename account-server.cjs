@@ -1,12 +1,15 @@
 'use strict';
 const {createServer} = require('node:http');
 const {DatabaseSync} = require('node:sqlite');
-const {randomBytes,randomInt,createHash,createHmac,timingSafeEqual} = require('node:crypto');
+const {randomBytes,randomInt,createHash,createHmac,timingSafeEqual,pbkdf2} = require('node:crypto');
+const {promisify} = require('node:util');
 const {readFileSync,writeFileSync,existsSync} = require('node:fs');
 const path = require('node:path');
 
 const read = file => readFileSync(path.join(__dirname,file),'utf8');
 const digest = key => createHash('sha256').update(key).digest('hex');
+const derive = promisify(pbkdf2);
+const passwordVerifier = (password,salt) => derive(password,salt,600000,32,'sha256');
 
 // Serve only the public files needed to sign in locally.
 function servePage(req,res) {
@@ -55,13 +58,16 @@ function openAccounts(file, getMembers = roster) {
     CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, username TEXT, verifier BLOB,
       failures INTEGER DEFAULT 0, retry INTEGER DEFAULT 0);
     CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, id TEXT, expires INTEGER);
+    CREATE TABLE IF NOT EXISTS passwords (id TEXT PRIMARY KEY REFERENCES accounts(id),
+      salt BLOB NOT NULL, verifier BLOB NOT NULL);
     CREATE INDEX IF NOT EXISTS devices ON sessions(id);
   `);
   function setPin(id,username) {
     const pair = () => randomInt(10) + String.fromCharCode(97 + randomInt(26));
     const pin = pair() + pair();
     db.prepare('DELETE FROM sessions WHERE id=?').run(id);
-    db.prepare('INSERT OR REPLACE INTO accounts(id,username,verifier) VALUES(?,?,?)')
+    db.prepare(`INSERT INTO accounts(id,username,verifier) VALUES(?,?,?)
+      ON CONFLICT(id) DO UPDATE SET username=excluded.username,verifier=excluded.verifier,failures=0,retry=0`)
       .run(id,username,mac('pin:'+id+':'+pin));
     return pin;
   }
@@ -77,6 +83,34 @@ function openAccounts(file, getMembers = roster) {
     db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(digest(token),id,expires);
     return {id,username,token,expires,receiptSecret:mac('receipt:'+id).toString('hex')};
   }
+  const getSession = db.prepare(`SELECT a.id,a.username,s.expires,p.id IS NOT NULL AS hasPassword
+    FROM sessions s JOIN accounts a ON a.id=s.id LEFT JOIN passwords p ON p.id=a.id
+    WHERE s.hash=? AND s.expires>?`);
+  async function createPassword(id,password,token) {
+    if (!token) return 401;
+    const hash = digest(token);
+    const current = getSession.get(hash,Date.now());
+    if (!current || current.id!==id) return 401;
+    if (current.hasPassword) return 409;
+    const salt = randomBytes(16);
+    const verifier = await passwordVerifier(password,salt);
+    // The session may have changed while hashing. Recheck under a write lock.
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const active = getSession.get(hash,Date.now());
+      if (!active || active.id!==id || active.hasPassword) {
+        db.exec('ROLLBACK');
+        return active?.id===id ? 409 : 401;
+      }
+      db.prepare('INSERT INTO passwords VALUES(?,?,?)').run(id,salt,verifier);
+      db.prepare('DELETE FROM sessions WHERE id=? AND hash<>?').run(id,hash);
+      db.exec('COMMIT');
+      return 200;
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  }
 
   let registrations = [];
   const server = createServer(async (req,res) => {
@@ -91,14 +125,14 @@ function openAccounts(file, getMembers = roster) {
         return reply(200);
       }
       if (req.url === '/api/accounts/session' && req.method === 'POST') {
-        const account = key && db.prepare(`SELECT a.id,a.username,s.expires FROM sessions s
-          JOIN accounts a ON s.id=a.id WHERE s.hash=? AND s.expires>?`).get(digest(key),Date.now());
-        return account ? reply(200,account) : reply(401);
+        const account = key && getSession.get(digest(key),Date.now());
+        return account ? reply(200,{...account,hasPassword:Boolean(account.hasPassword)}) : reply(401);
       }
-      if (['/api/accounts/register','/api/accounts/login'].includes(req.url)) {
+      if (['/api/accounts/register','/api/accounts/login','/api/accounts/password'].includes(req.url)) {
         if (req.method !== 'POST' || req.headers['content-type'] !== 'application/json') return reply(400);
-        if (!(Number(req.headers['content-length']) <= 512)) return reply(413);
+        if (!(Number(req.headers['content-length']) <= 4000)) return reply(413);
         let body = '';
+        req.setEncoding('utf8');
         for await (const chunk of req) body += chunk;
         let data;
         try { data = JSON.parse(body); } catch { return reply(400); }
@@ -116,11 +150,29 @@ function openAccounts(file, getMembers = roster) {
           return reply(201,{...signIn(id,data.username),pin});
         }
         const {id,pin} = data || {};
-        if (typeof id !== 'string' || typeof pin !== 'string' || !/^(?:[0-9][a-z]){2}$/.test(pin)) return reply(401);
+        if (typeof id !== 'string') return reply(400);
+        const creating = req.url.endsWith('/password');
+        let password;
+        if (creating || data.password !== undefined) {
+          if (typeof data.password !== 'string' || pin !== undefined) return reply(400);
+          password = data.password.normalize('NFC');
+          const length = [...password].length;
+          if (!password.trim() || length<15 || length>128) return reply(creating ? 400 : 401);
+          if (creating) {
+            const status = await createPassword(id,password,req.headers['x-account-session']);
+            return reply(status,status===200 ? {hasPassword:true} : null);
+          }
+        } else if (typeof pin !== 'string' || !/^(?:[0-9][a-z]){2}$/.test(pin)) return reply(401);
+        let passwordMatches = false;
+        if (password) {
+          const stored = db.prepare('SELECT salt,verifier FROM passwords WHERE id=?').get(id);
+          const candidate = await passwordVerifier(password,stored?.salt || randomBytes(16));
+          passwordMatches = stored && timingSafeEqual(stored.verifier,candidate);
+        }
         const user = db.prepare('SELECT * FROM accounts WHERE id=?').get(id);
         if (!user) return reply(401);
         if (user.retry > Date.now()) return reply(429);
-        if (!timingSafeEqual(user.verifier,mac('pin:'+id+':'+pin))) {
+        if (!(password ? passwordMatches : timingSafeEqual(user.verifier,mac('pin:'+id+':'+pin)))) {
           const failures = user.failures+1;
           const delay = failures < 5 ? 0 : Math.min(86400000,900000 * 2**(failures-5));
           db.prepare('UPDATE accounts SET failures=?,retry=? WHERE id=?').run(failures,Date.now()+delay,id);
