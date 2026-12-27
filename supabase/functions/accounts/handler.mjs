@@ -24,11 +24,11 @@ export function accountHandler(secret,rpc,roster) {
     if (req.method==='OPTIONS') return new Response(null,{headers});
     try {
       const action = new URL(req.url).pathname.split('/').pop();
-      if (!['login','register','logout','door'].includes(action)) return reply(404);
+      if (!['login','register','logout','door','session'].includes(action)) return reply(404);
       if (req.method!=='POST') return reply(405);
       if (Number(req.headers.get('content-length'))>4000) return reply(413);
       const q = {action};
-      if (action==='logout' || action==='door') {
+      if (['logout','door','session'].includes(action)) {
         const token=req.headers.get('x-account-session');
         if (!token || !/^[\w-]{43}$/.test(token)) return reply(401);
         q.hash=mac('session:'+token);
@@ -44,10 +44,9 @@ export function accountHandler(secret,rpc,roster) {
           } else if (data?.op!=='read') return reply(400);
           q.op=data.op;
           q.roster=await roster();
-          const result=await rpc(q);
-          return reply(result.status,result.data);
         }
-        return reply((await rpc(q)).status);
+        const result=await rpc(q);
+        return reply(result.status,result.data);
       }
       let data;
       try { data=await req.json(); } catch { return reply(400); }

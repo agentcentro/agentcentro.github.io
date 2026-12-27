@@ -8,7 +8,7 @@ test('Door verifies sessions, tags and exclusive moderation', async t=>{
   const db=new PGlite();
   t.after(()=>db.close());
   await db.exec('create role anon; create role authenticated; create role service_role;');
-  for (const name of ['202612260001_accounts','202612270001_door']) {
+  for (const name of ['202612260001_accounts','202612270001_door','202612270002_session']) {
     await db.exec(fs.readFileSync('supabase/migrations/'+name+'.sql','utf8'));
   }
   const owner='3EPE-A88B-HUHY-2JP2';
@@ -16,11 +16,12 @@ test('Door verifies sessions, tags and exclusive moderation', async t=>{
   for(const role of ['anon','authenticated']) {
     await db.exec('set role '+role);
     await assert.rejects(db.query("select public.prestige_door('{}')"),/permission denied/);
+    await assert.rejects(db.query("select public.prestige_session('{}')"),/permission denied/);
     await assert.rejects(db.query('select * from prestige_account.door_messages'),/permission denied/);
   }
   await db.exec('set role service_role');
   const handler=accountHandler('test',async q=>{
-    const rpc=q.action==='door'?'prestige_door':'prestige_account_request';
+    const rpc=q.action==='door'?'prestige_door':q.action==='session'?'prestige_session':'prestige_account_request';
     return (await db.query('select public.'+rpc+'($1::jsonb) as value',[JSON.stringify(q)])).rows[0].value;
   },async()=>roster);
   const call=(token,body,action='door')=>handler(new Request('https://example.com/'+action,{
@@ -29,6 +30,12 @@ test('Door verifies sessions, tags and exclusive moderation', async t=>{
   const join=async username=>(await call('',{username},'register')).json();
   const admin=await join('Centroscape');
   const user=await join('Centroscape');
+  const identity=await (await call(user.token,{id:owner},'session')).json();
+  assert.equal(identity.id,user.id);
+  assert.equal(identity.username,user.username);
+  assert.ok(identity.expires>Date.now());
+  assert.deepEqual(Object.keys(identity).sort(),['expires','id','username']);
+  assert.equal((await call('',{},'session')).status,401);
   const other=await join('Player');
   await db.exec('reset role');
   await db.query('insert into prestige_account.accounts(id,username,verifier) values($1,$2,$3)',[owner,'Centroscape','test']);
@@ -59,5 +66,6 @@ test('Door verifies sessions, tags and exclusive moderation', async t=>{
   }
   assert.deepEqual((await (await call(admin.token,read)).json()).messages,[]);
   await call(admin.token,{},'logout');
+  assert.equal((await call(admin.token,{},'session')).status,401);
   assert.equal((await call(admin.token,read)).status,401);
 });

@@ -176,12 +176,22 @@ function session(action, user) {
   });
 }
 
-async function savedAccount() {
+async function savedAccount({verify=false}={}) {
   const saved = await session('get');
   if (saved?.token) {
-    if (saved.expires <= Date.now()) return null;
+    if (saved.expires <= Date.now()) return verify ? {id:saved.id,expired:true} : null;
+    let identity = saved;
+    if (verify) {
+      const response = await fetch(accountApi+'/session',{
+        method:'POST',headers:accountHeaders(saved.token,saved.id),signal:AbortSignal.timeout(10000)
+      });
+      if (response.status === 401) return {id:saved.id,expired:true};
+      if (!response.ok) throw Error('Could not verify your session.');
+      identity = await response.json();
+      if (identity.id !== saved.id) return {id:saved.id,expired:true};
+    }
     const receipt = saved.key && await unlockReceipt(saved.id,null,saved.key).catch(()=>null);
-    return { ...receipt,id:saved.id,username:saved.username,token:saved.token };
+    return { ...receipt,id:identity.id,username:identity.username,token:saved.token };
   }
   return saved?.key && unlockReceipt(saved.id,null,saved.key);
 }
@@ -223,7 +233,11 @@ async function signInWithPin(id,value) {
     throw Error('Enter your four-character PIN, like 1p5x.');
   }
   const user = await pinRequest('login',{id,pin});
-  const receipt = await unlockReceipt(id,user.receiptSecret).catch(()=>null);
+  // A password-era application uses a different key. Keep it for this ID only,
+  // after Supabase has independently authenticated the PIN.
+  const previous = await session('get').catch(()=>null);
+  const oldKey = previous?.id === id ? previous.key : undefined;
+  const receipt = await unlockReceipt(id,user.receiptSecret,oldKey).catch(()=>null);
   return {id,username:user.username,token:user.token,expires:user.expires,sessionKey:receipt?.sessionKey};
 }
 

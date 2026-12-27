@@ -81,7 +81,9 @@
         reset();
         if (user?.token && user.expires>Date.now()) return update();
         login.hidden = false;
-        note.textContent = 'Sign in or apply to chat. Waiting and approved players can enter.';
+        login.textContent = user?.key ? 'Connect my account ↗' : 'Sign in to Prestige ↗';
+        note.textContent = user?.key ? 'Connect your saved application once to use Door.' :
+          'Sign in or apply to chat. Waiting and approved players can enter.';
         return;
       }
       token = user.token;
@@ -93,6 +95,7 @@
       if ([401,403].includes(response.status)) {
         reset();
         login.hidden = response.status===403;
+        login.textContent = 'Sign in to Prestige ↗';
         note.textContent = login.hidden ? 'This account cannot access Door.' : 'Sign in again to enter Door.';
         return;
       }
@@ -124,6 +127,10 @@
     note.textContent = 'Connecting…';
     update();
   };
+  if (window.location.hash === '#door') {
+    find('#enter-door').click();
+    history.replaceState(history.state,'',location.pathname+location.search);
+  }
   find('#leave-door').onclick = () => room.close();
   room.onclose = reset;
   form.onsubmit = event => {

@@ -4,6 +4,13 @@
   const refresh = find('#refresh');
   const draft = find('#retry-email');
   const updates = typeof BroadcastChannel === 'function' ? new BroadcastChannel('prestige.login') : null;
+  const member = find('#member-id');
+  const notice = find('#notice');
+  const intro = find('#login-intro');
+  const normalIntro = intro.textContent;
+  const warning = find('#password-warning');
+  const normalWarning = warning.textContent;
+  const door = find('#account-door');
   let attempt = 0;
 
   async function load() {
@@ -13,12 +20,31 @@
     draft.removeAttribute('href');
     status.textContent = 'Checking…';
     status.dataset.state = '';
-    const user = await savedAccount().catch(() => null);
+    let user;
+    try {
+      user = await savedAccount({verify:true});
+    } catch {
+      if (active !== attempt) return;
+      door.hidden = find('#details').hidden = true;
+      form.hidden = notice.hidden = false;
+      notice.textContent = 'Could not check your session. Reload to retry or sign in with your PIN.';
+      member.readOnly = false;
+      return;
+    }
     if (active !== attempt) return;
-    find('#details').hidden = !user;
-    form.hidden = find('#notice').hidden = !!user;
-    if (!user) {
-      find('#notice').textContent = 'Sign in to Prestige.';
+    const connected = Boolean(user?.token);
+    const legacy = Boolean(user && !user.expired && !connected);
+    find('#details').hidden = !legacy && !connected;
+    door.hidden = !connected;
+    form.hidden = notice.hidden = connected;
+    intro.textContent = legacy ? 'Enter the PIN issued for this ID once. Your saved application will stay on this browser.' : normalIntro;
+    warning.textContent = legacy ? 'If you haven’t received a PIN, ask the clan owner for one privately.' : normalWarning;
+    submit.textContent = legacy ? 'Connect account' : 'Sign In';
+    member.readOnly = legacy;
+    if (user && !connected) member.value = user.id;
+    if (!connected) notice.textContent = legacy ? 'This browser has your application. Connect it to use Door.' :
+      user?.expired ? 'Your session ended. Sign in again to continue.' : 'Sign in to Prestige.';
+    if (!legacy && !connected) {
       return;
     }
     find('#username').textContent = '@' + user.username;
@@ -26,6 +52,7 @@
     const state = await membershipStatus(user).catch(() => 'Status unavailable');
     if (active !== attempt) return;
     status.textContent = status.dataset.state = state;
+    if (state === 'Rejected' || state === 'BANNED!') door.hidden = true;
     refresh.disabled = false;
     find('#reapply').hidden = state !== 'Rejected';
     if (['Accepted','Rejected'].includes(state) && localStorage.getItem(pendingKey) === user.id) localStorage.removeItem(pendingKey);
@@ -41,10 +68,12 @@
     event.preventDefault();
     if (submit.disabled) return;
     submit.disabled = true;
-    const notice = find('#notice');
     notice.textContent = 'Signing in…';
     try {
-      const id = find('#member-id').value.trim().toUpperCase();
+      const id = member.value.trim().toUpperCase();
+      if (member.readOnly && !/^([0-9][a-z]){2}$/i.test(password.value.trim())) {
+        throw Error('Use the four-character PIN issued for this ID.');
+      }
       const user = await signInWithPin(id,password.value);
       await session('put',user);
       updates?.postMessage('changed');

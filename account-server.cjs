@@ -90,6 +90,11 @@ function openAccounts(file, getMembers = roster) {
         if (key) db.prepare('DELETE FROM sessions WHERE hash=?').run(digest(key));
         return reply(200);
       }
+      if (req.url === '/api/accounts/session' && req.method === 'POST') {
+        const account = key && db.prepare(`SELECT a.id,a.username,s.expires FROM sessions s
+          JOIN accounts a ON s.id=a.id WHERE s.hash=? AND s.expires>?`).get(digest(key),Date.now());
+        return account ? reply(200,account) : reply(401);
+      }
       if (['/api/accounts/register','/api/accounts/login'].includes(req.url)) {
         if (req.method !== 'POST' || req.headers['content-type'] !== 'application/json') return reply(400);
         if (!(Number(req.headers['content-length']) <= 512)) return reply(413);

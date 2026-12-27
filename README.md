@@ -34,7 +34,25 @@ cannot register accounts or verify PINs. Join creates an account, signs the
 applicant in for 30 days, and shows a private four-character PIN once.
 Use the ID and PIN at /account on any device. The original browser keeps
 the encrypted application draft. Existing password-based receipts still
-work locally.
+work locally to open application drafts. They do not authenticate to Supabase.
+
+### Connecting older accounts
+
+Every new signup creates a Supabase account and stores a session shared by
+Account and Door on the same origin. The Account page verifies the session
+using `POST /session` and shows Enter Door when connected. Apply
+`supabase/migrations/202612270002_session.sql` before deploying that route.
+
+For older applications, open /account on the original browser and enter
+the PIN issued for that ID under Connect account. The original draft key
+stays with that login. The PIN is also usable with the ID on a new browser.
+Do not publish PINs in GitHub, the public roster or chat. Verify ownership
+before privately providing a member's initial PIN.
+
+Only approved names and IDs were recorded centrally before Supabase.
+An older, still pending receipt needs owner verification against the original
+application before an account can be issued. A browser receipt alone cannot
+claim an ID.
 
 ### Supabase with GitHub Pages
 

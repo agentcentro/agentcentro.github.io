@@ -36,12 +36,12 @@
       <h1>My account</h1>
       <p id="notice" role="status">Opening your account…</p>
       <form id="login" method="post" hidden>
-        <p>Use your Prestige ID and PIN on any device. Sign out on shared devices.</p>
+        <p id="login-intro">Use your Prestige ID and PIN on any device. Sign out on shared devices.</p>
         <label for="member-id">Prestige ID</label>
         <input id="member-id" autocomplete="username" placeholder="XXXX-XXXX-XXXX-XXXX" required>
         <label for="member-password">Private PIN</label>
         <input id="member-password" type="password" autocomplete="current-password" required aria-describedby="password-warning">
-        <p id="password-warning">Enter a number, letter, number and letter. Never share your PIN, even with clan staff. Older accounts can still use their original password on the browser they joined with.</p>
+        <p id="password-warning">Enter a number, letter, number and letter. Keep your PIN private. An older password can only open a saved application on this browser.</p>
         <button class="button primary">Sign In</button>
       </form>
       <div id="details" hidden>
@@ -52,6 +52,7 @@
         </dl>
         <p id="delivery" hidden>Email delivery is unconfirmed. Only resend if needed.</p>
         <div class="actions">
+          <a class="button primary" id="account-door" href="/join#door" hidden>Enter Door</a>
           <a class="button primary" id="reapply" href="/join" hidden>Apply again</a>
           <a class="button primary" id="retry-email" hidden>Reopen email draft</a>
           <button class="button secondary" id="refresh">Refresh status</button>
@@ -60,7 +61,7 @@
       </div>
     </section>
   </main>
-  <script src="accounts.js?v=door1"></script>
-  <script src="account.js?v=12"></script>
+  <script src="accounts.js?v=connect1"></script>
+  <script src="account.js?v=connect1"></script>
 </body>
 </html>
