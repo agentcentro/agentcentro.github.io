@@ -11,7 +11,8 @@ test('Door opens over Join, posts plain text and clears on loss of access', asyn
   const room=find('#door');
   room.showModal=()=>room.open=true;
   room.close=()=>{room.open=false;room.onclose();};
-  let user, blocked=false;
+  const user={token:'test',username:'Player',status:'Waiting',expires:Date.now()+60000};
+  let blocked=false;
   const messages=[];
   w.session=async()=>user;
   w.accountApi='/api/accounts';
@@ -27,10 +28,7 @@ test('Door opens over Join, posts plain text and clears on loss of access', asyn
   w.eval(fs.readFileSync('door.js','utf8'));
   find('#enter-door').click();
   await tick();
-  assert.equal(find('#door-login').hidden,false);
-  user={token:'test',username:'Player',status:'Waiting',expires:Date.now()+60000};
-  w.dispatchEvent(new w.Event('focus'));
-  await tick();
+  assert.equal(find('#door-reveal').hidden,true);
   assert.equal(find('#door-user span').textContent,'Waiting');
   find('#door-compose input').value='<img src=x>';
   find('#door-compose button').click();

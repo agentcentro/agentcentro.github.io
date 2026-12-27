@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=pin">
-  <link rel="stylesheet" href="door.css">
+  <link rel="stylesheet" href="door.css?v=guest1">
   <script src="/clean-url.js" defer></script>
 </head>
 <body class="join-page">
@@ -165,9 +165,15 @@
     <div id="door-feed" role="log" aria-label="Basement chat" tabindex="0"></div>
     <footer>
       <p id="door-note" role="status"></p>
-      <a id="door-login" href="/account" target="_blank" rel="noopener" hidden>Sign in with your Prestige ID and PIN ↗</a>
       <div id="door-controls" hidden>
-        <div id="door-user"></div>
+        <div class="door-meta">
+          <div id="door-user"></div>
+          <button id="door-reveal" aria-expanded="false" aria-controls="door-recovery" hidden>My PIN</button>
+        </div>
+        <div id="door-recovery" hidden>
+          <small>Keep these private. Use them on the Account page to bring this guest name to another device.</small>
+          <code id="door-code"></code>
+        </div>
         <form id="door-compose">
           <input aria-label="Message Door" placeholder="Message Door" maxlength="500" autocomplete="off" required>
           <button aria-label="Send message"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 3l18 9-18 9 3-9zM6 12h15"/></svg></button>
@@ -175,8 +181,8 @@
       </div>
     </footer>
   </dialog>
-  <script src="accounts.js?v=quick1"></script>
-  <script src="door.js?v=quick1"></script>
+  <script src="accounts.js?v=guest1"></script>
+  <script src="door.js?v=guest1"></script>
   <script src="join.js?v=11"></script>
 </body>
 </html>

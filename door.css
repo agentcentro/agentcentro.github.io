@@ -32,7 +32,11 @@
 #door footer { padding: 16px; border-top: 1px solid #ffffff14; }
 #door-note { margin: 0 0 10px; }
 #door-note:empty { display: none; }
-#door-login { color: var(--pink); }
+.door-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#door-user { overflow-wrap: anywhere; min-width: 0; }
+#door #door-reveal { padding: 4px 8px; white-space: nowrap; font-size: 12px; }
+#door-recovery { padding: 10px 0; }
+#door-code { display: block; color: var(--pink); margin-top: 6px; user-select: all; }
 #door-compose { margin-top: 12px; }
 #door-compose input { min-width: 0; flex: 1; border: 1px solid #403540; border-radius: 11px; padding: 13px; color: white; background: #211e24; font: inherit; font-size: 16px; }
 #door-compose button { background: var(--pink); color: #211221; height: 48px; }

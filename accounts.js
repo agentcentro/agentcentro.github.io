@@ -150,7 +150,7 @@ function emailDraft(contents,id) {
 }
 
 // IndexedDB can store a non-exportable CryptoKey without serializing the password.
-function session(action, user) {
+function session(action, user, slot='current') {
   return new Promise((resolve,reject) => {
     const request = indexedDB.open('prestige.sessions',1);
     request.onupgradeneeded = () => request.result.createObjectStore('login');
@@ -163,8 +163,8 @@ function session(action, user) {
         const op = action === 'put'
           ? store.put(user.token
             ? {id:user.id,username:user.username,token:user.token,key:user.sessionKey,expires:user.expires}
-            : {id:user.id,key:user.sessionKey},'current')
-          : store[action]('current');
+            : {id:user.id,key:user.sessionKey},slot)
+          : store[action](slot);
         tx.oncomplete = () => resolve(op.result);
         tx.onabort = () => reject(tx.error);
       } catch (error) {

@@ -36,7 +36,7 @@
       user = await savedAccount({verify:true});
     } catch {
       if (active !== attempt) return;
-      door.hidden = find('#details').hidden = true;
+      find('#details').hidden = true;
       usePin.hidden = true;
       form.hidden = notice.hidden = false;
       notice.textContent = 'Could not check your session. Reload to retry or sign in with your PIN.';
@@ -47,7 +47,7 @@
     const connected = Boolean(user?.token);
     const legacy = Boolean(user && !user.expired && !connected);
     find('#details').hidden = !legacy && !connected;
-    door.hidden = !connected;
+    door.hidden = false;
     notice.hidden = connected;
     const showFallback = legacy && member.readOnly && !form.hidden && member.value===user.id;
     usePin.hidden = !legacy || showFallback;
@@ -56,8 +56,8 @@
     warning.textContent = legacy ? 'Keep your PIN private.' : normalWarning;
     member.readOnly = legacy;
     if (user && !connected) member.value = user.id;
-    if (!connected) notice.textContent = legacy ? 'Open your private Prestige link to sign in automatically and get your PIN.' :
-      user?.expired ? 'Your session ended. Sign in again to continue.' : 'Sign in to Prestige.';
+    if (!connected) notice.textContent = legacy ? 'Your application is saved. You can chat in Door right away.' :
+      user?.expired ? 'You can still chat as a guest. Sign in to use your clan name.' : 'Chat right away or sign in to use your clan name.';
     if (!legacy && !connected) {
       return;
     }
