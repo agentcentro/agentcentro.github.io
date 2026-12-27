@@ -43,11 +43,18 @@ Account and Door on the same origin. The Account page verifies the session
 using `POST /session` and shows Enter Door when connected. Apply
 `supabase/migrations/202612270002_session.sql` before deploying that route.
 
-For older applications, open /account on the original browser and enter
-the PIN issued for that ID under Connect account. The original draft key
-stays with that login. The PIN is also usable with the ID on a new browser.
-Do not publish PINs in GitHub, the public roster or chat. Verify ownership
-before privately providing a member's initial PIN.
+For a verified older member, a private one-time link opens /account,
+signs in automatically and replaces the old PIN. Save the new PIN with
+the Prestige ID for later use. The same browser keeps its original draft
+key. New signups already get their PIN on Join and do not need links.
+
+Apply `supabase/migrations/202612270003_invites.sql` before deploying
+the redeem route. Only a trusted administrator can issue links. A link
+contains a random 32-byte base64url code in the URL fragment. The server
+stores only its HMAC (ACCOUNT_SECRET, "invite:" followed by the code),
+the verified account ID and expiry. Redemption consumes the invite and
+creates the session atomically. Treat unused links like credentials.
+Never commit them or send the full set of links to a player.
 
 Only approved names and IDs were recorded centrally before Supabase.
 An older, still pending receipt needs owner verification against the original

@@ -202,6 +202,10 @@ async function pinRequest(action,data) {
     signal:AbortSignal.timeout(10000)
   }).catch(()=>null);
   if (response?.status === 429) throw Error('Too many attempts. Please wait before trying again.');
+  if (action==='redeem') {
+    if (response?.status === 409) throw Error('This link belongs to another player. Open it in their browser or sign out first.');
+    if ([400,401].includes(response?.status)) throw Error('This link has expired or was already used. Sign in with your saved PIN.');
+  }
   if (response?.status === 401) throw Error('Check your Prestige ID and PIN.');
   if (!response?.ok) throw Error('Prestige account service unavailable. Please try again later.');
   return response.json();
@@ -233,6 +237,11 @@ async function signInWithPin(id,value) {
     throw Error('Enter your four-character PIN, like 1p5x.');
   }
   const user = await pinRequest('login',{id,pin});
+  return accountSession(user);
+}
+
+async function accountSession(user) {
+  const {id} = user;
   // A password-era application uses a different key. Keep it for this ID only,
   // after Supabase has independently authenticated the PIN.
   const previous = await session('get').catch(()=>null);

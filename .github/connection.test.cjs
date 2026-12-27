@@ -12,9 +12,9 @@ const tick = () => new Promise(resolve=>setImmediate(resolve));
 function browser(t, initial) {
   let saved = initial;
   const calls = [];
-  async function page(name,prepare) {
+  async function page(name,prepare,fragment='') {
     const dom = new JSDOM(fs.readFileSync(name+'.html','utf8'),{
-      url:'https://prestigeclan.com/'+name+(name==='join'?'#door':''),runScripts:'outside-only'
+      url:'https://prestigeclan.com/'+name+(name==='join'?'#door':fragment),runScripts:'outside-only'
     });
     const w = dom.window;
     t.after(()=>w.close());
@@ -27,6 +27,9 @@ function browser(t, initial) {
       if (url==='/unauthID') return new Response('<script type="text/plain" id="ids"></script>');
       const action = url.split('/').pop();
       calls.push(action);
+      if (action==='redeem' && JSON.parse(options.body).code==='a'.repeat(43)) {
+        return Response.json({...connected,pin:'6d9j',receiptSecret:'new server secret'});
+      }
       if (action==='login') {
         const body = JSON.parse(options.body);
         if (body.id===player.id && body.pin==='1a2b') {
@@ -82,6 +85,8 @@ test('An old receipt links with a verified PIN and keeps the application key',as
   });
   const original = b.current();
   assert.equal(account('#details').hidden,false);
+  assert.equal(account('#login').hidden,true);
+  account('#use-pin').click();
   assert.equal(account('#login').hidden,false);
   assert.equal(account('#member-id').value,player.id);
   assert.equal(account('#account-door').hidden,true);
@@ -101,6 +106,34 @@ test('An old receipt links with a verified PIN and keeps the application key',as
   const chat = await b.page('join');
   assert.equal(chat('#door-controls').hidden,false);
   assert.equal(b.calls.filter(action=>action==='login').length,2);
+});
+
+test('Opening a private link signs in automatically, shows the new PIN once and opens Door',async t=>{
+  const b=browser(t);
+  const account=await b.page('account',null,'#welcome='+'a'.repeat(43));
+  assert.equal(account('#notice').ownerDocument.location.hash,'');
+  assert.equal(account('#generated-pin').textContent,'6d9j');
+  assert.equal(account('#new-pin').hidden,false);
+  assert.equal(account('#login').hidden,true);
+  assert.equal(account('#account-door').hidden,false);
+  assert.equal(b.current().token,connected.token);
+  assert.equal(b.current().pin,undefined);
+  account('#hide-pin').click();
+  assert.equal(account('#generated-pin').textContent,'');
+  const again=await b.page('account');
+  assert.equal(again('#new-pin').hidden,true);
+  const chat=await b.page('join');
+  assert.equal(chat('#door-controls').hidden,false);
+  assert.ok(!b.calls.includes('login'));
+});
+
+test('Invalid links leave the existing account alone',async t=>{
+  const b=browser(t,connected);
+  const account=await b.page('account',null,'#welcome='+'x'.repeat(43));
+  assert.equal(account('#new-pin').hidden,true);
+  assert.equal(account('#notice').hidden,false);
+  assert.match(account('#notice').textContent,/expired/);
+  assert.equal(b.current(),connected);
 });
 
 test('No stored login leaves Account and Door signed out',async t=>{

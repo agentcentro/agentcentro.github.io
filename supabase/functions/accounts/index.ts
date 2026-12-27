@@ -34,6 +34,7 @@ async function roster() {
 
 Deno.serve(accountHandler(secret, async (q: {action:string}) => {
   const rpc=q.action==='door' ? 'prestige_door' :
+    q.action==='redeem' ? 'prestige_redeem' :
     q.action==='session' ? 'prestige_session' : 'prestige_account_request';
   const result = await fetch(url+'/rest/v1/rpc/'+rpc,{
     method:'POST',

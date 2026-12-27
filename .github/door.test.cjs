@@ -1,18 +1,34 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const {createHmac,randomBytes} = require('node:crypto');
 const fs = require('node:fs');
 const {PGlite} = require('@electric-sql/pglite');
 
-test('Door verifies sessions, tags and exclusive moderation', async t=>{
+const owner='3EPE-A88B-HUHY-2JP2';
+
+async function setup(t) {
   const {accountHandler}=await import('../supabase/functions/accounts/handler.mjs');
   const db=new PGlite();
   t.after(()=>db.close());
   await db.exec('create role anon; create role authenticated; create role service_role;');
-  for (const name of ['202612260001_accounts','202612270001_door','202612270002_session']) {
+  for (const name of ['202612260001_accounts','202612270001_door','202612270002_session','202612270003_invites']) {
     await db.exec(fs.readFileSync('supabase/migrations/'+name+'.sql','utf8'));
   }
-  const owner='3EPE-A88B-HUHY-2JP2';
   const roster={[owner]:'Centroscape'};
+  await db.exec('set role service_role');
+  const handler=accountHandler('test',async q=>{
+    const rpc=({door:'prestige_door',session:'prestige_session',redeem:'prestige_redeem'})[q.action] || 'prestige_account_request';
+    return (await db.query('select public.'+rpc+'($1::jsonb) as value',[JSON.stringify(q)])).rows[0].value;
+  },async()=>roster);
+  const call=(token,body,action='door')=>handler(new Request('https://example.com/'+action,{
+    method:'POST',body:JSON.stringify(body),headers:{'x-account-session':token,'x-prestige-id':owner}
+  }));
+  const join=async username=>(await call('',{username},'register')).json();
+  return {db,roster,call,join};
+}
+
+test('Door verifies sessions, tags and exclusive moderation', async t=>{
+  const {db,roster,call,join}=await setup(t);
   for(const role of ['anon','authenticated']) {
     await db.exec('set role '+role);
     await assert.rejects(db.query("select public.prestige_door('{}')"),/permission denied/);
@@ -20,14 +36,6 @@ test('Door verifies sessions, tags and exclusive moderation', async t=>{
     await assert.rejects(db.query('select * from prestige_account.door_messages'),/permission denied/);
   }
   await db.exec('set role service_role');
-  const handler=accountHandler('test',async q=>{
-    const rpc=q.action==='door'?'prestige_door':q.action==='session'?'prestige_session':'prestige_account_request';
-    return (await db.query('select public.'+rpc+'($1::jsonb) as value',[JSON.stringify(q)])).rows[0].value;
-  },async()=>roster);
-  const call=(token,body,action='door')=>handler(new Request('https://example.com/'+action,{
-    method:'POST',body:JSON.stringify(body),headers:{'x-account-session':token,'x-prestige-id':owner}
-  }));
-  const join=async username=>(await call('',{username},'register')).json();
   const admin=await join('Centroscape');
   const user=await join('Centroscape');
   const identity=await (await call(user.token,{id:owner},'session')).json();
@@ -68,4 +76,51 @@ test('Door verifies sessions, tags and exclusive moderation', async t=>{
   await call(admin.token,{},'logout');
   assert.equal((await call(admin.token,{},'session')).status,401);
   assert.equal((await call(admin.token,read)).status,401);
+});
+
+test('A private invite signs in only its assigned account and issues a usable PIN once',async t=>{
+  const {db,call,join}=await setup(t);
+  for (const role of ['anon','authenticated']) {
+    await db.exec('set role '+role);
+    await assert.rejects(db.query("select public.prestige_redeem('{}')"),/permission denied/);
+    await assert.rejects(db.query('select * from prestige_account.invites'),/permission denied/);
+  }
+  await db.exec('set role service_role');
+  const player=await join('InvitedPlayer');
+  const redeem=body=>call('',body,'redeem');
+  const newCode=()=>randomBytes(32).toString('base64url');
+  const hash=code=>createHmac('sha256','test').update('invite:'+code).digest('hex');
+  async function invite(id,code,expires) {
+    await db.exec('reset role');
+    await db.query('insert into prestige_account.invites(hash,id,expires) values($1,$2,$3)',
+      [hash(code),id,new Date(expires).toISOString()]);
+    await db.exec('set role service_role');
+  }
+  for (const body of [{},{id:player.id},{code:'short'},{code:'!'.repeat(43)}]) {
+    assert.equal((await redeem(body)).status,400);
+  }
+  assert.equal((await redeem({code:newCode()})).status,401);
+  const expired=newCode();
+  await invite((await join('ExpiredPlayer')).id,expired,Date.now()-60000);
+  assert.equal((await redeem({code:expired})).status,401);
+
+  const code=newCode();
+  await invite(player.id,code,Date.now()+60000);
+  assert.equal((await redeem({code,current:owner})).status,409);
+  const response=await redeem({code,current:player.id,id:owner,username:'Centroscape'});
+  assert.equal(response.status,200);
+  const account=await response.json();
+  assert.equal(account.id,player.id);
+  assert.equal(account.username,player.username);
+  assert.equal(account.receiptSecret,player.receiptSecret);
+  assert.match(account.pin,/^(?:\d[a-z]){2}$/);
+  assert.match(account.token,/^[\w-]{43}$/);
+  assert.ok(account.expires>Date.now());
+  assert.equal((await redeem({code})).status,401);
+  const view=await call(account.token,{op:'read'});
+  assert.equal(view.status,200);
+  assert.equal((await view.json()).moderator,false);
+  const login=await call('',{id:player.id,pin:account.pin},'login');
+  assert.equal(login.status,200);
+  assert.equal((await login.json()).id,player.id);
 });

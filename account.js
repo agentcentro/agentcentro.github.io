@@ -11,7 +11,18 @@
   const warning = find('#password-warning');
   const normalWarning = warning.textContent;
   const door = find('#account-door');
+  const usePin = find('#use-pin');
+  const panel = find('#new-pin');
+  const generated = find('#generated-pin');
+  const owner = find('#pin-owner');
   let attempt = 0;
+
+  function forgetPin() {
+    panel.hidden = true;
+    generated.textContent = owner.textContent = '';
+  }
+  find('#hide-pin').onclick = forgetPin;
+  window.addEventListener('pagehide',forgetPin);
 
   async function load() {
     const active = ++attempt;
@@ -26,6 +37,7 @@
     } catch {
       if (active !== attempt) return;
       door.hidden = find('#details').hidden = true;
+      usePin.hidden = true;
       form.hidden = notice.hidden = false;
       notice.textContent = 'Could not check your session. Reload to retry or sign in with your PIN.';
       member.readOnly = false;
@@ -36,13 +48,15 @@
     const legacy = Boolean(user && !user.expired && !connected);
     find('#details').hidden = !legacy && !connected;
     door.hidden = !connected;
-    form.hidden = notice.hidden = connected;
-    intro.textContent = legacy ? 'Enter the PIN issued for this ID once. Your saved application will stay on this browser.' : normalIntro;
-    warning.textContent = legacy ? 'If you haven’t received a PIN, ask the clan owner for one privately.' : normalWarning;
-    submit.textContent = legacy ? 'Connect account' : 'Sign In';
+    notice.hidden = connected;
+    const showFallback = legacy && member.readOnly && !form.hidden && member.value===user.id;
+    usePin.hidden = !legacy || showFallback;
+    form.hidden = connected || (legacy && !showFallback);
+    intro.textContent = legacy ? 'Use the private PIN for this ID.' : normalIntro;
+    warning.textContent = legacy ? 'Keep your PIN private.' : normalWarning;
     member.readOnly = legacy;
     if (user && !connected) member.value = user.id;
-    if (!connected) notice.textContent = legacy ? 'This browser has your application. Connect it to use Door.' :
+    if (!connected) notice.textContent = legacy ? 'Open your private Prestige link to sign in automatically and get your PIN.' :
       user?.expired ? 'Your session ended. Sign in again to continue.' : 'Sign in to Prestige.';
     if (!legacy && !connected) {
       return;
@@ -64,6 +78,11 @@
   const form = find('#login');
   const password = find('#member-password');
   const submit = form.querySelector('button');
+  usePin.onclick = () => {
+    usePin.hidden = true;
+    form.hidden = false;
+    password.focus();
+  };
   form.onsubmit = async event => {
     event.preventDefault();
     if (submit.disabled) return;
@@ -102,8 +121,30 @@
       find('#notice').textContent = 'Sign-out failed. Allow site storage and try again.';
     }
   };
-  if (updates) updates.onmessage = load;
+  if (updates) updates.onmessage = () => { forgetPin(); load(); };
   watchPending(() => !refresh.disabled && ['Pending','Status unavailable'].includes(status.dataset.state), load);
   window.addEventListener('pageshow', event => { if (event.persisted) load(); });
-  load();
+  async function openAccount() {
+    if (!location.hash?.startsWith('#welcome=')) return load();
+    const code = location.hash.slice('#welcome='.length);
+    history.replaceState(history.state,'',location.pathname+location.search);
+    notice.textContent = 'Signing you in…';
+    try {
+      const previous = await session('get');
+      const current = previous?.token && previous.expires > Date.now() ? previous.id : undefined;
+      const user = await pinRequest('redeem',{code,current});
+      generated.textContent = user.pin;
+      owner.textContent = user.id;
+      panel.hidden = false;
+      await session('put',await accountSession(user));
+      updates?.postMessage('changed');
+      await load();
+    } catch (error) {
+      await load();
+      notice.hidden = false;
+      notice.textContent = !panel.hidden ? 'Save your new PIN. Allow browser storage to stay signed in.' :
+        error instanceof DOMException ? 'Allow browser storage, then open your link again.' : error.message;
+    }
+  }
+  openAccount();
 })();

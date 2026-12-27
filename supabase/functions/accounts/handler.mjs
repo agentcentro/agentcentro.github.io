@@ -24,7 +24,7 @@ export function accountHandler(secret,rpc,roster) {
     if (req.method==='OPTIONS') return new Response(null,{headers});
     try {
       const action = new URL(req.url).pathname.split('/').pop();
-      if (!['login','register','logout','door','session'].includes(action)) return reply(404);
+      if (!['login','register','logout','door','session','redeem'].includes(action)) return reply(404);
       if (req.method!=='POST') return reply(405);
       if (Number(req.headers.get('content-length'))>4000) return reply(413);
       const q = {action};
@@ -50,7 +50,17 @@ export function accountHandler(secret,rpc,roster) {
       }
       let data;
       try { data=await req.json(); } catch { return reply(400); }
-      q.id=action==='register' ? applicationId() : data?.id;
+      if (action==='redeem') {
+        if (typeof data?.code!=='string' || !/^[\w-]{43}$/.test(data.code)) return reply(400);
+        q.invite=mac('invite:'+data.code);
+        const link=await rpc({...q});
+        if (link.status!==200) return reply(link.status);
+        q.id=link.data.id;
+        // Don't silently switch an already signed-in browser to a different player.
+        if (data.current && data.current!==q.id) return reply(409);
+      } else {
+        q.id=action==='register' ? applicationId() : data?.id;
+      }
       if (typeof q.id!=='string' || !/^(?:[A-Z0-9]{4}-){3}[A-Z0-9]{4}$/.test(q.id)) return reply(400);
       if (action==='register') {
         if (typeof data?.username!=='string' || !/^[A-Za-z0-9_]{1,30}$/.test(data.username)) return reply(400);
@@ -63,7 +73,7 @@ export function accountHandler(secret,rpc,roster) {
       q.hash=mac('session:'+session);
       const result=await rpc(q);
       if (result.status!==200) return reply(result.status);
-      return reply(action==='login'?200:201,{
+      return reply(action==='register'?201:200,{
         id:q.id,username:result.data.username,token:session,expires:Date.now()+30*86400000,
         receiptSecret:mac('receipt:'+q.id),pin:action==='login'?undefined:pin
       });

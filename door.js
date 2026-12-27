@@ -81,8 +81,8 @@
         reset();
         if (user?.token && user.expires>Date.now()) return update();
         login.hidden = false;
-        login.textContent = user?.key ? 'Connect my account ↗' : 'Sign in to Prestige ↗';
-        note.textContent = user?.key ? 'Connect your saved application once to use Door.' :
+        login.textContent = 'Sign in to Prestige ↗';
+        note.textContent = user?.key && !user.token ? 'Open your private Prestige link to sign in automatically.' :
           'Sign in or apply to chat. Waiting and approved players can enter.';
         return;
       }
