@@ -24,7 +24,7 @@ export function accountHandler(secret,rpc,roster) {
     if (req.method==='OPTIONS') return new Response(null,{headers});
     try {
       const action = new URL(req.url).pathname.split('/').pop();
-      if (!['login','register','logout','door','session','redeem','guest'].includes(action)) return reply(404);
+      if (!['login','register','logout','door','session','redeem'].includes(action)) return reply(404);
       if (req.method!=='POST') return reply(405);
       if (Number(req.headers.get('content-length'))>4000) return reply(413);
       const q = {action};
@@ -50,14 +50,7 @@ export function accountHandler(secret,rpc,roster) {
       }
       let data;
       try { data=await req.json(); } catch { return reply(400); }
-      if (action==='guest') {
-        // Guests get the usual rate-limited, PIN-backed account, never a
-        // caller-supplied ID, name, or clan role.
-        q.action='register';
-        q.id=applicationId();
-        const names=['Pixel','Moss','Echo','Nova','Ghost','Lucky','Cloud','Orbit'];
-        q.username=names[randomInt(names.length)]+'_'+q.id.slice(0,4);
-      } else if (action==='redeem') {
+      if (action==='redeem') {
         if (typeof data?.code!=='string' || !/^[\w-]{43}$/.test(data.code)) return reply(400);
         q.invite=mac('invite:'+data.code);
         const link=await rpc({...q});

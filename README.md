@@ -71,14 +71,11 @@ Keep all private keys on the server.
 
 ### Door on Join Clan
 
-Enter Door opens the room instantly. A valid Prestige session takes priority.
-Otherwise the server generates a guest name, ID and PIN. The browser keeps
-the guest session and encrypted recovery PIN separately from clan sign-in
-and application drafts. Guests have the Waiting tag and can tap My PIN if
-they want to take that identity to another device. Signing in to a clan
-account switches Door back to that player. On shared devices, the guest
-name and its recovery details are available to anyone using the same
-browser profile. Guest entry never grants moderator access.
+Door requires a signed-in Prestige account. Waiting and approved players
+enter with their existing session. New applicants sign in automatically.
+Guests cannot enter. After retiring the guest endpoint, apply
+`supabase/migrations/202612270004_retire_guests.sql` to block the IDs
+previously issued by that endpoint, including existing sessions and PINs.
 
 Apply `supabase/migrations/202612270001_door.sql` after the accounts migration
 in the same Supabase project. Redeploy with `supabase functions deploy accounts`
@@ -96,9 +93,8 @@ can chat. Door displays the latest 60 visible posts and refreshes every
 
 Reject and Ban on a message both block that ID across sessions and hide
 its posts. A ban cannot be downgraded by rejecting the same account.
-Neither action changes the clan application. Door never issues a replacement
-guest on an access denial. Blocks apply to IDs and cannot prevent someone
-from using another account in a fresh browser profile.
+Neither action changes the clan application. Blocks apply to IDs and cannot
+prevent someone from registering another applicant account.
 Only a database administrator can remove a block in prestige_account.door_blocks.
 
 Run `node --test .github/door.test.cjs .github/door-ui.test.cjs` with

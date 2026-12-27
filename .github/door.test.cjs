@@ -27,22 +27,19 @@ async function setup(t) {
   return {db,roster,call,join};
 }
 
-test('Instant guest entry uses a generated account and cannot acquire moderator privileges',async t=>{
-  const {call,db}=await setup(t);
+test('Retired guests cannot read or post with an old session or a fresh PIN login',async t=>{
+  const {call,db,join}=await setup(t);
   const response=await call('',{id:owner,username:'Centroscape',moderator:true},'guest');
-  assert.equal(response.status,201);
-  const player=await response.json();
-  assert.notEqual(player.id,owner);
-  assert.notEqual(player.username,'Centroscape');
-  assert.match(player.pin,/^(?:\d[a-z]){2}$/);
-  const view=await (await call(player.token,{op:'send',text:'Hi'})).json();
-  assert.equal(view.status,'Waiting');
-  assert.equal(view.moderator,false);
-  assert.equal(view.messages[0].username,player.username);
-  assert.equal((await call(player.token,{op:'ban',target:owner})).status,403);
+  assert.equal(response.status,404);
+  const player=await join('BeforeMigration');
+  const waiting=await join('Pixel_0000');
   await db.exec('reset role');
-  await db.query("insert into prestige_account.door_blocks (player,decision) values ($1,'ban')",[player.id]);
+  await db.query("update prestige_account.accounts set username='Pixel_'||left(id,4) where id=$1",[player.id]);
+  await db.exec(fs.readFileSync('supabase/migrations/202612270004_retire_guests.sql','utf8'));
   await db.exec('set role service_role');
+  assert.equal((await call(player.token,{op:'read'})).status,403);
+  assert.equal((await call(player.token,{op:'send',text:'Hi'})).status,403);
+  assert.equal((await call(waiting.token,{op:'send',text:'Hi'})).status,200);
   const restored=await (await call('',{id:player.id,pin:player.pin},'login')).json();
   assert.equal(restored.id,player.id);
   assert.equal((await call(restored.token,{op:'read'})).status,403);
