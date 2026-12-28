@@ -2,6 +2,40 @@
   const gifURL = /^https:\/\/blob\.gifcities\.org\/gifcities\/[A-Z2-7]{32}\.gif$/;
   const videoHosts = new Set(['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com']);
 
+  function gifImage(url) {
+    if (url.protocol!=='https:' || url.port) return;
+    if (gifURL.test(url.href) || /^https:\/\/nekos\.best\/api\/v2\/[a-z]+\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\.gif$/.test(url.href)) return url.href;
+    if (/^media\d?\.tenor\.com$/.test(url.hostname) &&
+        /^\/[\w-]+\/[\w.-]+\.gif$/i.test(url.pathname)) return url.origin+url.pathname;
+    let match;
+    if (['giphy.com','www.giphy.com'].includes(url.hostname))
+      match = url.pathname.match(/^\/gifs\/(?:[\w-]+-)?([a-zA-Z0-9]{5,64})\/?$/);
+    else if (/^media[0-4]?\.giphy\.com$/.test(url.hostname))
+      match = url.pathname.match(/^\/media\/(?:[\w-]+\/)?([a-zA-Z0-9]{5,64})\/giphy\.gif$/);
+    else if (url.hostname==='i.giphy.com')
+      match = url.pathname.match(/^\/([a-zA-Z0-9]{5,64})\.gif$/);
+    if (match) return 'https://media.giphy.com/media/'+match[1]+'/giphy.gif';
+  }
+
+  function tenorCard(url) {
+    if (!['https://tenor.com','https://www.tenor.com'].includes(url.origin)) return;
+    const match = url.pathname.match(/^\/(?:[a-z]{2}(?:-[A-Z]{2})?\/)?(?:view\/(?:[\w-]+-)?|embed\/)(\d{5,20})\/?$/);
+    if (!match) return;
+    const card = document.createElement('div');
+    card.className = 'door-card door-tenor';
+    const frame = document.createElement('iframe');
+    frame.title = 'Tenor GIF';
+    frame.loading = 'lazy';
+    frame.referrerPolicy = 'no-referrer';
+    // Tenor needs its own origin to initialize the video player.
+    frame.setAttribute('sandbox','allow-scripts allow-same-origin');
+    frame.src = 'https://tenor.com/embed/'+match[1];
+    const link = anchor(url,'door-link');
+    link.textContent = 'Open on Tenor ↗';
+    card.append(frame,link);
+    return card;
+  }
+
   function videoInfo(url) {
     if (url.port) return;
     const [,route,segment] = url.pathname.split('/');
@@ -54,9 +88,9 @@
     const title = document.createElement('strong');
     if (gif) {
       card.classList.add('door-gif');
-      title.textContent = 'Open GIF on GifCities';
+      title.textContent = 'Open GIF on '+url.hostname;
       card.append(title);
-      previewImage(card,url.href);
+      previewImage(card,gif);
       return card;
     }
     const host = document.createElement('small');
@@ -104,9 +138,10 @@
       paragraph.append(text.slice(cursor,match.index),inline);
       cursor = match.index+raw.length;
       if (previews.size<3 && !previews.has(url.href)) {
-        const gif = gifURL.test(raw);
-        if (gif && raw===text.trim()) paragraph.hidden = true;
-        previews.set(url.href,cardFor(url,gif));
+        const gif = gifImage(url);
+        const tenor = tenorCard(url);
+        if ((gif || tenor) && raw===text.trim()) paragraph.hidden = true;
+        previews.set(url.href,tenor || cardFor(url,gif));
       }
     }
     paragraph.append(text.slice(cursor));

@@ -74,3 +74,24 @@ test('Markup, credentials, unsafe schemes and malformed links stay inert',t=>{
   assert.equal(path.querySelector('script'),null);
   assert.equal(path.querySelector('.door-card strong').textContent,'<script>');
 });
+
+test('Tenor embeds use a fixed sandboxed endpoint and a clickable fallback',t=>{
+  const url = 'https://tenor.com/view/thumbs-up-gif-27445827?share=1';
+  const post = render(t,url);
+  const frame = post.querySelector('iframe');
+  assert.equal(frame.src,'https://tenor.com/embed/27445827');
+  assert.equal(frame.getAttribute('sandbox'),'allow-scripts allow-same-origin');
+  assert.equal(post.querySelector('.door-tenor a').href,url);
+  assert.equal(render(t,'https://tenor.com.evil.test/view/gif-123456 https://tenor.com/view/not-an-id https://media.tenor.com.evil.test/id/a.gif').querySelector('iframe,img'),null);
+});
+
+test('Trusted reaction and direct GIF links load only supported images',t=>{
+  for (const url of ['https://nekos.best/api/v2/dance/c0f12626-0b67-4c73-a79e-12c069dc16bd.gif','https://media.tenor.com/abc123/test.gif']) {
+    assert.equal(render(t,url).querySelector('.door-gif img').src,url);
+  }
+  const src = 'https://media.giphy.com/media/JIX9t2j0ZTN9S/giphy.gif';
+  for (const url of [src+'?tracking=1','https://giphy.com/gifs/cat-JIX9t2j0ZTN9S']) {
+    assert.equal(render(t,url).querySelector('.door-gif img').src,src);
+  }
+  assert.equal(render(t,'https://nekos.best/api/v2/dance/a.gif https://giphy.com.fake.org/gifs/cat-JIX9t2j0ZTN9S').querySelector('img'),null);
+});

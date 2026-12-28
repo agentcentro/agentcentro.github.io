@@ -1,16 +1,24 @@
 (() => {
-  const endpoint = 'https://gifcities.archive.org/api/v1/gifsearch';
+  const reactions = new Set(('lurk sleep clap shrug stare wave poke confused smile wink sip blush smug tickle yeet think highfive feed wag bite teehee shocked bleh bored nom nya yawn facepalm cuddle kick happy carry hug bonk pat angry spin shake run nod nope kiss dance punch handshake slap cry pout blowkiss handhold salute thumbsup laugh tableflip').split(' '));
+  const aliases = new Map(Object.entries({
+    lol:'laugh', lmao:'laugh', funny:'laugh', wow:'shocked', omg:'shocked', sad:'cry',
+    rage:'angry', gg:'thumbsup', hi:'wave', bye:'wave', idk:'shrug', yes:'nod', no:'nope'
+  }));
 
-  // Prefer chat-sized images over the tiny badges and dividers in the archive.
+  function searchURL(query) {
+    const word = query.toLowerCase().replace(/\s/g,'');
+    const action = aliases.get(word) || word;
+    const base = 'https://nekos.best/api/v2/';
+    if (reactions.has(action)) return base+action+'?amount=12';
+    return base+'search?'+new URLSearchParams({query,type:2,amount:12});
+  }
+
   function matches(rows) {
-    const unique = new Map();
-    for (const {checksum,width,height} of rows) {
-      if (typeof checksum!=='string' || !/^[A-Z2-7]{32}$/.test(checksum) || unique.has(checksum)) continue;
-      if (!Number.isInteger(width) || !Number.isInteger(height) || Math.min(width,height)<16 ||
-          Math.max(width,height)>1600 || width>height*4 || height>width*4) continue;
-      unique.set(checksum,Math.min(128,width,height));
+    const unique = new Set();
+    for (const {url} of rows) {
+      if (typeof url==='string' && /^https:\/\/nekos\.best\/api\/v2\/[a-z]+\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\.gif$/.test(url)) unique.add(url);
     }
-    return [...unique].sort((a,b)=>b[1]-a[1]).slice(0,36).map(([id])=>id);
+    return [...unique].slice(0,12);
   }
 
   window.createDoorGifs = function (onPick,beforeOpen) {
@@ -23,14 +31,15 @@
     panel.setAttribute('aria-label','Choose a GIF');
     panel.innerHTML = `
       <form class="gif-search" role="search">
-        <input type="search" maxlength="64" placeholder="Search GIFs" aria-label="Search GIFs" autocomplete="off">
+        <input type="search" maxlength="64" placeholder="Search reactions or anime" aria-label="Search GIFs" autocomplete="off">
         <button type="button" class="icon" aria-label="Close GIF picker">×</button>
       </form>
       <div class="gif-chips" role="group" aria-label="Quick searches"></div>
       <div class="gif-results" aria-label="GIF results" role="group"></div>
       <div class="gif-foot">
         <span role="status"></span>
-        <a href="https://gifcities.org/" target="_blank" rel="noopener noreferrer" title="GifCities by the Internet Archive">GifCities ↗</a>
+        <a href="https://docs.nekos.best/legal/tos" target="_blank" rel="noopener noreferrer" title="Ages 13+ · Noncommercial use">nekos.best 13+ ↗</a>
+        <a class="tenor" href="https://tenor.com/" target="_blank" rel="noopener noreferrer" title="Find a GIF on Tenor and paste its link in chat">Tenor ↗</a>
       </div>`;
     const form = panel.querySelector('form');
     const input = form.querySelector('input');
@@ -61,8 +70,7 @@
         return;
       }
       status.textContent = 'Pick a GIF to add it to your message.';
-      items.forEach((id,index)=>{
-        const url = 'https://blob.gifcities.org/gifcities/'+id+'.gif';
+      items.forEach((url,index)=>{
         const button = document.createElement('button');
         button.type = 'button';
         const image = document.createElement('img');
@@ -89,14 +97,12 @@
       const task = current = new AbortController();
       const timeout = setTimeout(()=>task.abort(),12000);
       try {
-        const url = new URL(endpoint);
-        url.search = new URLSearchParams({q:query,limit:100});
-        const response = await fetch(url.href,{
+        const response = await fetch(searchURL(query),{
           signal:task.signal,credentials:'omit',referrerPolicy:'no-referrer'
         });
         if (!response.ok) throw Error();
         const rows = await response.json();
-        if (current===task) draw(matches(rows),query);
+        if (current===task) draw(matches(rows.results),query);
       } catch {
         if (current===task) status.textContent = 'Search failed. Press Enter to retry.';
       } finally {
@@ -108,11 +114,12 @@
     function find(immediate) {
       cancel();
       const query = input.value.trim();
+      panel.querySelector('.tenor').href = query ? 'https://tenor.com/search/'+encodeURIComponent(query.replace(/\s+/g,'-'))+'-gifs' : 'https://tenor.com/';
       for (const chip of chips.children) {
         chip.setAttribute('aria-pressed',String(chip.textContent.toLowerCase()===query.toLowerCase()));
       }
       if (!query) {
-        status.textContent = 'Type a search or choose a suggestion.';
+        status.textContent = 'Search here or paste a Tenor link in chat.';
         return;
       }
       status.textContent = 'Searching…';
@@ -120,7 +127,7 @@
       else delay = setTimeout(()=>search(query),400);
     }
 
-    for (const word of ['Happy','Laugh','Dance','Wow','Cats']) {
+    for (const word of ['Happy','Laugh','Dance','Wow','Wave']) {
       const chip = document.createElement('button');
       chip.type = 'button';
       chip.textContent = word;
