@@ -11,6 +11,7 @@ const tick = () => new Promise(resolve=>setImmediate(resolve));
 // Account and Join share the current login, but each loads its own scripts.
 function browser(t, initial, {blocked=false}={}) {
   let saved = initial;
+  let createdPassword;
   const calls = [];
   async function page(name,prepare,fragment='') {
     const dom = new JSDOM(fs.readFileSync(name+'.html','utf8'),{
@@ -35,11 +36,17 @@ function browser(t, initial, {blocked=false}={}) {
       }
       if (action==='login') {
         const body = JSON.parse(options.body);
-        if (body.id===player.id && body.pin==='1a2b') {
+        if (body.id===player.id && (body.pin==='1a2b' || (createdPassword && body.password===createdPassword))) {
           return Response.json({...connected,receiptSecret:'new server secret'});
         }
       } else if (new Headers(options.headers).get('x-account-session')===connected.token) {
-        if (action==='session') return Response.json({...player,expires:connected.expires});
+        if (action==='session') return Response.json({...player,expires:connected.expires,hasPassword:!!createdPassword});
+        if (action==='password') {
+          const body=JSON.parse(options.body);
+          assert.equal(body.id,player.id);
+          createdPassword=body.password;
+          return Response.json({hasPassword:true});
+        }
         if (action==='door') return Response.json({...player,messages:[],status:'Approved'});
       }
       return new Response(null,{status:401});
@@ -82,6 +89,33 @@ test('A saved Supabase login opens Account and Door without a second PIN',async 
   assert.ok(b.calls.includes('session'));
   assert.ok(b.calls.includes('door'));
   assert.ok(!b.calls.includes('login'));
+});
+
+test('A private link opens setup, mismatches stay local and a password works after sign-out',async t=>{
+  const b=browser(t);
+  const account=await b.page('account',null,'#welcome='+'a'.repeat(43));
+  assert.equal(account('#create-password').hidden,false);
+  const pw='Travel through snowy Mountains 🌲';
+  account('#new-password').value=pw;
+  account('#confirm-password').value='some other entry';
+  await account('#create-password').onsubmit({preventDefault(){}});
+  assert.match(account('#password-status').textContent,/match/);
+  assert.ok(!b.calls.includes('password'));
+  account('#confirm-password').value=pw;
+  await account('#create-password').onsubmit({preventDefault(){}});
+  assert.equal(account('#password-status').dataset.state,'saved');
+  assert.equal(account('#create-password').hidden,true);
+  assert.equal(account('#new-password').value,'');
+  assert.ok(!JSON.stringify(b.current()).includes(pw));
+  const next=await b.page('account',async()=>undefined);
+  assert.equal(next('#create-password').hidden,true);
+  next('#member-id').value=player.id;
+  next('#member-password').value=pw;
+  await next('#login').onsubmit({preventDefault(){}});
+  assert.equal(next('#details').hidden,false);
+  assert.equal(next('#create-password').hidden,true);
+  assert.equal(next('#member-password').value,'');
+  assert.equal((await b.page('join'))('#door-controls').hidden,false);
 });
 
 test('An old receipt links with a verified PIN and keeps the application key',async t=>{

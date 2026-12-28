@@ -43,4 +43,14 @@ test('Join remembers the username and a fresh browser signs in with only ID and 
   assert.equal(restored.id,user.id);
   assert.notEqual(restored.token,user.token);
   assert.equal(restored.description,undefined);
+  const password='A test password with spaces!';
+  assert.equal((await original.savedAccount({verify:true})).hasPassword,false);
+  await original.createAccountPassword(password,signup.id);
+  assert.equal((await original.savedAccount({verify:true})).hasPassword,true);
+  assert.equal((await second.savedAccount({verify:true})).expired,true);
+  await assert.rejects(original.createAccountPassword(password,signup.id),/already/);
+  const fresh=browser();
+  await assert.rejects(fresh.signInWithPin(signup.id,password.toLowerCase()),/Check your Prestige/);
+  assert.equal((await fresh.signInWithPin(signup.id,password)).username,'Member1');
+  assert.equal((await fresh.signInWithPin(signup.id,signup.pin)).username,'Member1');
 });

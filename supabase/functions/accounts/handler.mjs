@@ -9,6 +9,14 @@ const headers = {
 const reply = (status,data=null) => Response.json(data,{status,headers});
 const random = () => randomBytes(32).toString('base64url');
 const pinPair = () => randomInt(10)+String.fromCharCode(97+randomInt(26));
+const encoder = new TextEncoder();
+async function passwordVerifier(password,salt) {
+  const key=await crypto.subtle.importKey('raw',encoder.encode(password),'PBKDF2',false,['deriveBits']);
+  const bits=await crypto.subtle.deriveBits({
+    name:'PBKDF2',hash:'SHA-256',iterations:600000,salt:encoder.encode(salt)
+  },key,256);
+  return Array.from(new Uint8Array(bits),b=>b.toString(16).padStart(2,'0')).join('');
+}
 function applicationId() {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let id;
@@ -24,7 +32,7 @@ export function accountHandler(secret,rpc,roster) {
     if (req.method==='OPTIONS') return new Response(null,{headers});
     try {
       const action = new URL(req.url).pathname.split('/').pop();
-      if (!['login','register','logout','door','session','redeem'].includes(action)) return reply(404);
+      if (!['login','register','logout','door','session','redeem','password'].includes(action)) return reply(404);
       if (req.method!=='POST') return reply(405);
       if (Number(req.headers.get('content-length'))>4000) return reply(413);
       const q = {action};
@@ -66,10 +74,30 @@ export function accountHandler(secret,rpc,roster) {
         if (typeof data?.username!=='string' || !/^[A-Za-z0-9_]{1,30}$/.test(data.username)) return reply(400);
         q.username=data.username;
       }
-      const pin=action==='login' ? data.pin : pinPair()+pinPair();
-      if (typeof pin!=='string' || !/^(?:\d[a-z]){2}$/.test(pin)) return reply(401);
+      let pin;
+      if (action==='password' || (action==='login' && data.password!==undefined)) {
+        if (typeof data.password!=='string' || data.pin!==undefined) return reply(400);
+        const password=data.password.normalize('NFC');
+        const length=[...password].length;
+        if (!password.trim() || length<15 || length>128) return reply(action==='password'?400:401);
+        if (action==='password') {
+          const token=req.headers.get('x-account-session');
+          if (!token || !/^[\w-]{43}$/.test(token)) return reply(401);
+          q.hash=mac('session:'+token);
+        }
+        // A unique salt derived from the server-generated account ID and secret.
+        q.credential='password';
+        q.verifier=await passwordVerifier(password,mac('password-salt:v1:'+q.id));
+        if (action==='password') {
+          const result=await rpc(q);
+          return reply(result.status,result.data);
+        }
+      } else {
+        pin=action==='login' ? data.pin : pinPair()+pinPair();
+        if (typeof pin!=='string' || !/^(?:\d[a-z]){2}$/.test(pin)) return reply(401);
+        q.verifier=mac('pin:'+q.id+':'+pin);
+      }
       const session=random();
-      q.verifier=mac('pin:'+q.id+':'+pin);
       q.hash=mac('session:'+session);
       const result=await rpc(q);
       if (result.status!==200) return reply(result.status);

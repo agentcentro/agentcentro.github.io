@@ -15,7 +15,74 @@
   const panel = find('#new-pin');
   const generated = find('#generated-pin');
   const owner = find('#pin-owner');
+  const setup = find('#create-password');
+  const newPassword = find('#new-password');
+  const confirmPassword = find('#confirm-password');
+  const savePassword = find('#save-password');
+  const passwordStatus = find('#password-status');
+  const passwordOwner = find('#password-owner');
+  let setupToken;
   let attempt = 0;
+
+  function clearSetup() {
+    setup.hidden = true;
+    newPassword.value = confirmPassword.value = passwordOwner.value = '';
+    passwordStatus.textContent = '';
+    setupToken = undefined;
+  }
+  function showSetup(user) {
+    if (setupToken!==user?.token || !user?.token) clearSetup();
+    if (!user?.token) return;
+    setupToken = user.token;
+    if (user.hasPassword) {
+      setup.hidden = true;
+      newPassword.value = confirmPassword.value = '';
+      passwordStatus.dataset.state = 'saved';
+      passwordStatus.textContent = 'Password set. You can sign in with your password or PIN.';
+    } else if (user.hasPassword===false) {
+      passwordOwner.value = user.id;
+      setup.hidden = false;
+      if (location.hash==='#create-password') {
+        history.replaceState(history.state,'',location.pathname+location.search);
+        setup.scrollIntoView?.({block:'center'});
+        newPassword.focus();
+      }
+    }
+  }
+
+  setup.onsubmit = async event => {
+    event.preventDefault();
+    if (setup.hidden || savePassword.disabled || !setupToken) return;
+    const token = setupToken;
+    const value = newPassword.value.normalize('NFC');
+    const length = [...value].length;
+    passwordStatus.dataset.state = 'error';
+    if (!value.trim() || length<15 || length>128) {
+      passwordStatus.textContent = 'Choose a password with 15 to 128 characters.';
+      newPassword.focus();
+      return;
+    }
+    if (value!==confirmPassword.value.normalize('NFC')) {
+      passwordStatus.textContent = 'Passwords do not match. Check the second entry.';
+      confirmPassword.focus();
+      return;
+    }
+    savePassword.disabled = true;
+    passwordStatus.dataset.state = '';
+    passwordStatus.textContent = 'Saving password…';
+    try {
+      const result=await createAccountPassword(value,passwordOwner.value);
+      if (token!==setupToken) return;
+      if (!result?.hasPassword) throw Error('Could not save your password. Try again.');
+      showSetup({token,hasPassword:true});
+      updates?.postMessage('changed');
+    } catch (error) {
+      if (token===setupToken) {
+        passwordStatus.dataset.state = 'error';
+        passwordStatus.textContent = error.message;
+      }
+    } finally { savePassword.disabled = false; }
+  };
 
   function forgetPin() {
     panel.hidden = true;
@@ -23,6 +90,7 @@
   }
   find('#hide-pin').onclick = forgetPin;
   window.addEventListener('pagehide',forgetPin);
+  window.addEventListener('pagehide',clearSetup);
 
   async function load() {
     const active = ++attempt;
@@ -36,6 +104,7 @@
       user = await savedAccount({verify:true});
     } catch {
       if (active !== attempt) return;
+      clearSetup();
       door.hidden = find('#details').hidden = true;
       usePin.hidden = true;
       form.hidden = notice.hidden = false;
@@ -47,13 +116,14 @@
     const connected = Boolean(user?.token);
     const legacy = Boolean(user && !user.expired && !connected);
     find('#details').hidden = !legacy && !connected;
+    showSetup(user);
     door.hidden = !connected;
     notice.hidden = connected;
     const showFallback = legacy && member.readOnly && !form.hidden && member.value===user.id;
     usePin.hidden = !legacy || showFallback;
     form.hidden = connected || (legacy && !showFallback);
-    intro.textContent = legacy ? 'Use the private PIN for this ID.' : normalIntro;
-    warning.textContent = legacy ? 'Keep your PIN private.' : normalWarning;
+    intro.textContent = legacy ? 'Use the PIN or password for this ID.' : normalIntro;
+    warning.textContent = legacy ? 'Keep your password and PIN private.' : normalWarning;
     member.readOnly = legacy;
     if (user && !connected) member.value = user.id;
     if (!connected) notice.textContent = legacy ? 'Open your private Prestige link to sign in automatically and get your PIN.' :
@@ -89,10 +159,8 @@
     submit.disabled = true;
     notice.textContent = 'Signing in…';
     try {
-      const id = member.value.trim().toUpperCase();
-      if (member.readOnly && !/^([0-9][a-z]){2}$/i.test(password.value.trim())) {
-        throw Error('Use the four-character PIN issued for this ID.');
-      }
+      const raw = member.value.trim().toUpperCase();
+      const id = /^[A-Z0-9]{16}$/.test(raw) ? raw.match(/.{4}/g).join('-') : raw;
       const user = await signInWithPin(id,password.value);
       await session('put',user);
       updates?.postMessage('changed');

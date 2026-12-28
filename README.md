@@ -32,7 +32,12 @@ the workflow refuses the duplicate.
 Deploy the API below before publishing the Join page. GitHub Pages alone
 cannot register accounts or verify PINs. Join creates an account, signs the
 applicant in for 30 days, and shows a private four-character PIN once.
-Use the ID and PIN at /account on any device. The original browser keeps
+Use the ID and PIN at /account on any device. Once signed in, choose
+**Create password** to set an optional 15–128 character password. Older
+members can start with their private one-time link. Password creation keeps
+the current session, signs out other devices and cancels unused sign-in
+links for that ID. Both the PIN and the password then work with the ID.
+The original browser keeps
 the encrypted application draft. Existing password-based receipts still
 work locally to open application drafts. They do not authenticate to Supabase.
 
@@ -68,6 +73,12 @@ ACCOUNT_SECRET, and deploy the accounts function with JWT verification
 disabled for the custom PIN endpoints. Set accountApi in accounts.js to
 https://PROJECT_REF.supabase.co/functions/v1/accounts before publishing.
 Keep all private keys on the server.
+
+For password support, apply the migrations in order through
+`202612270005_passwords.sql` and deploy the accounts function before
+publishing the Account page. Keep ACCOUNT_SECRET stable. The password
+verifier uses PBKDF2-SHA256 with 600,000 iterations and an account-specific
+salt derived from that secret. PIN and password failures share a cooldown.
 
 ### Door on Join Clan
 

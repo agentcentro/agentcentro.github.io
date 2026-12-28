@@ -191,14 +191,14 @@ async function savedAccount({verify=false}={}) {
       if (identity.id !== saved.id) return {id:saved.id,expired:true};
     }
     const receipt = saved.key && await unlockReceipt(saved.id,null,saved.key).catch(()=>null);
-    return { ...receipt,id:identity.id,username:identity.username,token:saved.token };
+    return { ...receipt,id:identity.id,username:identity.username,token:saved.token,hasPassword:identity.hasPassword };
   }
   return saved?.key && unlockReceipt(saved.id,null,saved.key);
 }
 
-async function pinRequest(action,data) {
+async function pinRequest(action,data,headers={}) {
   const response = await fetch(accountApi+'/'+action,{
-    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),
+    method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(data),
     signal:AbortSignal.timeout(10000)
   }).catch(()=>null);
   if (response?.status === 429) throw Error('Too many attempts. Please wait before trying again.');
@@ -206,9 +206,23 @@ async function pinRequest(action,data) {
     if (response?.status === 409) throw Error('This link belongs to another player. Open it in their browser or sign out first.');
     if ([400,401].includes(response?.status)) throw Error('This link has expired or was already used. Sign in with your saved PIN.');
   }
-  if (response?.status === 401) throw Error('Check your Prestige ID and PIN.');
+  if (action==='password') {
+    if (response?.status===401) throw Error('Your session ended. Sign in again to create a password.');
+    if (response?.status===409) throw Error('This account already has a password.');
+    if (response?.status===400) throw Error('Choose a password with 15 to 128 characters.');
+  }
+  if (action==='login' && response?.status===400) throw Error('Enter the full Prestige ID, including the three dashes.');
+  if (response?.status === 401) throw Error('Check your Prestige ID and password or PIN.');
   if (!response?.ok) throw Error('Prestige account service unavailable. Please try again later.');
   return response.json();
+}
+
+async function createAccountPassword(password,id) {
+  const saved=await session('get');
+  if (!saved?.token || saved.id!==id || saved.expires<=Date.now()) {
+    throw Error('Your session changed. Reload this page before creating a password.');
+  }
+  return pinRequest('password',{id,password},accountHeaders(saved.token,id));
 }
 
 async function joinWithPin(application) {
@@ -232,12 +246,22 @@ async function joinWithPin(application) {
 
 async function signInWithPin(id,value) {
   const pin = value.trim().toLowerCase();
-  if (!/^(?:[0-9][a-z]){2}$/.test(pin)) {
-    if (localStorage.getItem(receiptKey(id)) && value.length >= 12) return unlockReceipt(id,value);
-    throw Error('Enter your four-character PIN, like 1p5x.');
+  const isPin = value.length<15 && /^(?:[0-9][a-z]){2}$/.test(pin);
+  try {
+    if (!isPin) {
+      const length = [...value.normalize('NFC')].length;
+      if (length<15 || length>128 || !value.trim()) throw Error('Enter your password or the four-character PIN from signup.');
+    }
+    const user = await pinRequest('login',isPin ? {id,pin} : {id,password:value});
+    return accountSession(user);
+  } catch (error) {
+    // Old drafts can still open offline, without creating a server session.
+    if (!isPin && value.length>=12 && localStorage.getItem(receiptKey(id))) {
+      const receipt=await unlockReceipt(id,value).catch(()=>null);
+      if (receipt) return receipt;
+    }
+    throw error;
   }
-  const user = await pinRequest('login',{id,pin});
-  return accountSession(user);
 }
 
 async function accountSession(user) {
