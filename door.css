@@ -201,15 +201,6 @@ article.continued summary { height: 24px; }
 .view-profile:hover { text-decoration: underline; }
 .handle { font-size: 12px; }
 #door-user { text-align: left; }
-#gif-draft {
-  position: relative; width: fit-content; padding: 6px;
-  border: 1px solid #dcc9ff33; border-radius: 10px; margin-bottom: 8px; background: #161422;
-}
-#gif-draft img { display: block; max-width: 140px; height: clamp(48px,12dvh,112px); object-fit: contain; border-radius: 6px; }
-#gif-draft button {
-  position: absolute; top: -6px; right: -8px; background: #33294b;
-  color: white; width: 28px; height: 28px; border-radius: 50%;
-}
 .avatar {
   --face: hsl(var(--hue) 67% 36%);
   width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 50%;

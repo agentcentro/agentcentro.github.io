@@ -22,16 +22,8 @@
   let showPeople = !overlay?.matches;
   let showNav = false;
   const drafts = new Map();
-  const attachments = new Map();
   const profiles = new Map();
   const editor = window.createDoorProfile(values => update({op:'profile',...values}),avatar);
-  const gifs = window.createDoorGifs(url=>{
-    if (controls.hidden) return;
-    attachments.set(topic,url);
-    showAttachment();
-    updateInput();
-    input.focus();
-  },()=>setPicker(false));
   const owner = '3EPE-A88B-HUHY-2JP2';
   const clock = new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit'});
   const calendar = new Intl.DateTimeFormat(undefined,{month:'long',day:'numeric',year:'numeric'});
@@ -91,22 +83,10 @@
     find('#door-login').hidden = !login;
   }
 
-  function showAttachment() {
-    const url = attachments.get(topic);
-    const image = find('#gif-draft img');
-    find('#gif-draft').hidden = !url;
-    if (url) image.src = url;
-    else image.removeAttribute('src');
-  }
-
-  function draftText() {
-    return [input.value.trim(),attachments.get(topic)].filter(Boolean).join('\n');
-  }
-
   function updateInput() {
     input.style.height = 'auto';
     input.style.height = Math.min(144,input.scrollHeight)+'px';
-    const text = draftText();
+    const text = input.value.trim();
     const remaining = input.maxLength-text.length;
     find('#counter').hidden = remaining>50;
     find('#counter').textContent = remaining;
@@ -114,7 +94,6 @@
   }
 
   function setPicker(open) {
-    if (open) gifs.close();
     picker.hidden = !open;
     emoji.setAttribute('aria-expanded',String(open));
   }
@@ -152,10 +131,8 @@
     input.setAttribute('aria-label',input.placeholder);
     input.value = '';
     snapshot = historyData = null;
-    gifs.close();
     editor.close();
     profiles.clear();
-    showAttachment();
     setSearch(false);
     setPicker(false);
     feed.replaceChildren();
@@ -173,7 +150,6 @@
     request = token = player = null;
     if (overlay?.matches) showPeople = false;
     drafts.clear();
-    attachments.clear();
     profile.replaceChildren();
     profile.hidden = true;
     select('general');
@@ -360,7 +336,6 @@
     player = {username:data.username,status:data.status,profileId:data.profileId,speaker:data.speaker};
     if (player.status!=='Approved') {
       drafts.delete('meeting-corridor');
-      attachments.delete('meeting-corridor');
     }
     if (controls.hidden) {
       controls.hidden = false;
@@ -385,7 +360,6 @@
       request.abort();
     }
     clearTimeout(timer);
-    const sentGif = attachments.get(topic);
     const task = request = new AbortController();
     task.poll = payload.op==='read';
     if (!task.poll) {
@@ -417,7 +391,6 @@
           request = null;
           player = null;
           drafts.delete(topic);
-          attachments.delete(topic);
           profile.hidden = true;
           select('general');
           return update();
@@ -447,9 +420,7 @@
       if (data.topic!==topic || (topic==='meeting-corridor' && data.status!=='Approved')) throw Error();
       render(data,payload.op==='send');
       if (payload.op==='send') {
-        if (draftText()===payload.text) input.value = '';
-        if (attachments.get(topic)===sentGif) attachments.delete(topic);
-        showAttachment();
+        if (input.value.trim()===payload.text) input.value = '';
         drafts.delete(topic);
       }
       connection('Connected');
@@ -474,12 +445,6 @@
 
   profile.onclick = () => {
     if (player && historyData) editor.open(player,profiles.get(player.profileId),true);
-  };
-  find('#remove-gif').onclick = () => {
-    attachments.delete(topic);
-    showAttachment();
-    updateInput();
-    input.focus();
   };
   channelsButton.onclick = () => setChannels(find('#topics').hidden);
   find('#current-server').onclick = () => {
@@ -543,7 +508,7 @@
   };
   form.onsubmit = event => {
     event.preventDefault();
-    const text = draftText();
+    const text = input.value.trim();
     if (!controls.hidden && text && text.length<=input.maxLength) {
       update({op:'send',text});
       input.focus();

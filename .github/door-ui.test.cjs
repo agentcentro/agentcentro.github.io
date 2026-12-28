@@ -58,7 +58,7 @@ async function openDoor(t,status) {
     w.dispatchEvent(new w.Event('focus'));
     await tick();
   }
-  for (const script of ['door-profile','door-links','door-gifs','door']) w.eval(fs.readFileSync(script+'.js','utf8'));
+  for (const script of ['door-profile','door-links','door']) w.eval(fs.readFileSync(script+'.js','utf8'));
   await tick();
   return {w,find,button,input,server,requests,type,post,select,refresh,speak};
 }

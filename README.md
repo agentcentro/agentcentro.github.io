@@ -125,11 +125,7 @@ display name and bio. Profile saves have a ten-second cooldown. The browser
 crops pictures to a square JPEG, using a still frame for animated uploads.
 Door profiles do not change the Roblox username or clan permissions.
 
-The GIF button searches nekos.best for anime reactions and adds a selection
-to the draft. Press Send to share it. The Tenor shortcut opens a separate
-search tab. Paste a Tenor share link in chat to use Tenor's public embed.
-Direct Tenor images, supported GIPHY links, older GifCities posts and YouTube
-thumbnails load from their respective image hosts. Other link cards show
+YouTube thumbnails load from YouTube. Other link cards show
 the domain and path without requesting the linked page.
 
 After retiring the guest endpoint, apply

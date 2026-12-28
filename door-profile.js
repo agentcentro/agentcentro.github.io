@@ -51,8 +51,8 @@ window.createDoorProfile = function (save, avatar) {
   }
 
   async function squarePicture(source) {
-    if (!['image/png','image/jpeg','image/webp','image/gif'].includes(source.type) || source.size>10*1024*1024) {
-      throw Error('Choose a PNG, JPEG, WebP or GIF up to 10 MB.');
+    if (!['image/png','image/jpeg','image/webp'].includes(source.type) || source.size>10*1024*1024) {
+      throw Error('Choose a PNG, JPEG or WebP up to 10 MB.');
     }
     const url = URL.createObjectURL(source);
     try {
@@ -91,7 +91,7 @@ window.createDoorProfile = function (save, avatar) {
       if (user!==current) return;
       image = jpeg;
       preview();
-      notice.textContent = source.type==='image/gif' ? 'Your picture uses the first frame.' : '';
+      notice.textContent = '';
     } catch (error) {
       if (user===current) notice.textContent = error instanceof DOMException ? 'Could not open this picture.' : error.message;
     } finally {
