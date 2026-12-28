@@ -309,3 +309,33 @@ test('A private invite signs in only its assigned account and issues a usable PI
   assert.equal(login.status,200);
   assert.equal((await login.json()).id,player.id);
 });
+
+test('Door accepts rapid chat and pauses only a repeating sender after the third copy',async t=>{
+  const {db,roster,call,join}=await setup(t);
+  await db.exec('reset role');
+  for (const file of fs.readdirSync('supabase/migrations').filter(file=>file.endsWith('.sql') && file>'202612270003_invites.sql').sort()) {
+    await db.exec(fs.readFileSync('supabase/migrations/'+file,'utf8'));
+  }
+  await db.exec('set role service_role');
+  const a=await join('First'),b=await join('Second');
+  roster[a.id]=a.username;
+  const send=(text,topic='general')=>call(a.token,{op:'send',text,topic});
+  for (const text of ['one','two','hello team','three','four','HELLO    TEAM','five']) {
+    const response=await send(text);
+    assert.equal(response.status,200);
+    assert.equal((await response.json()).retryAfter,0);
+  }
+  const third=await send('hello\nteam','meeting-corridor');
+  assert.equal(third.status,200);
+  assert.equal((await third.json()).retryAfter,10);
+  const blocked=await send('different');
+  assert.equal(blocked.status,429);
+  assert.equal((await blocked.json()).code,'repeat_cooldown');
+  assert.equal((await call(b.token,{op:'send',text:'hello team'})).status,200);
+  assert.equal((await call(a.token,{op:'read'})).status,200);
+  await db.exec('reset role');
+  await db.query("update prestige_account.door_messages set sent=sent-interval '11 seconds' where author=$1",[a.id]);
+  await db.exec('set role service_role');
+  assert.equal((await send('hello team')).status,200);
+  assert.equal((await send('different')).status,200);
+});

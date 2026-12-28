@@ -38,6 +38,7 @@ async function openDoor(t,status) {
     }
     assert.ok([general,meeting].includes(topic));
     const player={username:user.username,status:server.status};
+    if(op==='send' && server.pause) return Response.json({retryAfter:server.pause},{status:429});
     if(op==='send') speak(topic,player.username,player.status,text);
     return Response.json({...player,topic,messages:messages[topic]});
   };
@@ -239,4 +240,15 @@ test('Custom profiles and consecutive posts follow the speaker, even with duplic
   assert.ok(modal.open);
   assert.equal(find('#profile-about').textContent,'Hi');
   assert.ok(find('#profile-fields').hidden);
+});
+
+test('Repeated posts leave the unsent draft intact during a server pause',async t=>{
+  const {find,input,server,post,refresh}=await openDoor(t,'Waiting');
+  server.pause=10;
+  await post('Keep this draft');
+  assert.equal(input.value,'Keep this draft');
+  assert.equal(find('#door-send').disabled,true);
+  assert.match(find('#repeat-notice').textContent,/10s/);
+  await refresh();
+  assert.equal(find('#door-send').disabled,true);
 });

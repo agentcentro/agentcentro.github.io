@@ -103,6 +103,21 @@
     return [input.value.trim(),attachments.get(topic)?.link].filter(Boolean).join('\n');
   }
 
+  let pauseUntil = 0, pauseTimer;
+  function pauseSending(seconds) {
+    pauseUntil = Date.now()+seconds*1000;
+    clearTimeout(pauseTimer);
+    function tick() {
+      const left = Math.ceil((pauseUntil-Date.now())/1000);
+      const notice = find('#repeat-notice');
+      notice.hidden = left<=0;
+      notice.textContent = left>0 ? 'Repeated message. You can send again in '+left+'s.' : '';
+      updateInput();
+      if (left>0) pauseTimer = setTimeout(tick,1000);
+    }
+    tick();
+  }
+
   function updateInput() {
     input.style.height = 'auto';
     input.style.height = Math.min(144,input.scrollHeight)+'px';
@@ -110,7 +125,7 @@
     const remaining = input.maxLength-text.length;
     find('#counter').hidden = remaining>50;
     find('#counter').textContent = remaining;
-    send.disabled = !text || remaining<0 || Boolean(request && !request.poll);
+    send.disabled = Date.now()<pauseUntil || !text || remaining<0 || Boolean(request && !request.poll);
   }
 
   function setPicker(open) {
@@ -168,6 +183,7 @@
   }
 
   function reset() {
+    pauseSending(0);
     clearTimeout(timer);
     request?.abort();
     request = token = player = null;
@@ -438,7 +454,8 @@
         return {error:response.status===400 ? 'Check your picture and profile text.' : 'Could not save your profile. Try again.'};
       }
       if (response.status===429) {
-        note.textContent = 'Wait two seconds between messages.';
+        const details = await response.json().catch(()=>null);
+        if (task===request) pauseSending(details?.retryAfter || 1);
         return;
       }
       if (!response.ok) throw Error();
@@ -447,6 +464,7 @@
       if (data.topic!==topic || (topic==='meeting-corridor' && data.status!=='Approved')) throw Error();
       render(data,payload.op==='send');
       if (payload.op==='send') {
+        if (data.retryAfter>0) pauseSending(data.retryAfter);
         if (draftText()===payload.text) input.value = '';
         if (attachments.get(topic)===sentGif) attachments.delete(topic);
         showAttachment();
@@ -544,7 +562,7 @@
   form.onsubmit = event => {
     event.preventDefault();
     const text = draftText();
-    if (!controls.hidden && text && text.length<=input.maxLength) {
+    if (!controls.hidden && Date.now()>=pauseUntil && text && text.length<=input.maxLength) {
       update({op:'send',text});
       input.focus();
     }

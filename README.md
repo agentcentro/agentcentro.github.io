@@ -150,6 +150,12 @@ can chat in general. Search covers the latest 60 visible posts in the
 selected topic. Door refreshes every 3.5 seconds while visible. Older
 posts remain stored in Supabase.
 
+Apply `supabase/migrations/202612280004_door_repeat_limit.sql` after the
+profile migration. Ordinary messages have no fixed delay. Three copies of
+the same text within ten seconds trigger a ten-second pause after the third
+post. This applies per account across both rooms, ignoring case and extra
+whitespace. Other people can still post.
+
 On a message, the owner's **•••** menu contains Reject and Ban. Both block
 that ID across sessions and hide its posts in both topics. A ban cannot
 be downgraded by rejecting the same account.
