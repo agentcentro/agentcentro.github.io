@@ -68,6 +68,9 @@ function browser(t, initial, {blocked=false}={}) {
       w.fetch=(url,opts)=>url.includes('members.txt') ? Promise.resolve(new Response('')) : fetch(url,opts);
       run('join.js');
     } else if (name==='door') {
+      run('door-profile.js');
+      run('door-links.js');
+      run('door-gifs.js');
       run('door.js');
     } else {
       run('clan-admin.js');

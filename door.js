@@ -22,6 +22,16 @@
   let showPeople = !overlay?.matches;
   let showNav = false;
   const drafts = new Map();
+  const attachments = new Map();
+  const profiles = new Map();
+  const editor = window.createDoorProfile(values => update({op:'profile',...values}),avatar);
+  const gifs = window.createDoorGifs(url=>{
+    if (controls.hidden) return;
+    attachments.set(topic,url);
+    showAttachment();
+    updateInput();
+    input.focus();
+  },()=>setPicker(false));
   const owner = '3EPE-A88B-HUHY-2JP2';
   const clock = new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit'});
   const calendar = new Intl.DateTimeFormat(undefined,{month:'long',day:'numeric',year:'numeric'});
@@ -81,16 +91,30 @@
     find('#door-login').hidden = !login;
   }
 
+  function showAttachment() {
+    const url = attachments.get(topic);
+    const image = find('#gif-draft img');
+    find('#gif-draft').hidden = !url;
+    if (url) image.src = url;
+    else image.removeAttribute('src');
+  }
+
+  function draftText() {
+    return [input.value.trim(),attachments.get(topic)].filter(Boolean).join('\n');
+  }
+
   function updateInput() {
     input.style.height = 'auto';
     input.style.height = Math.min(144,input.scrollHeight)+'px';
-    const remaining = input.maxLength-input.value.length;
+    const text = draftText();
+    const remaining = input.maxLength-text.length;
     find('#counter').hidden = remaining>50;
     find('#counter').textContent = remaining;
-    send.disabled = !input.value.trim() || remaining<0 || Boolean(request && !request.poll);
+    send.disabled = !text || remaining<0 || Boolean(request && !request.poll);
   }
 
   function setPicker(open) {
+    if (open) gifs.close();
     picker.hidden = !open;
     emoji.setAttribute('aria-expanded',String(open));
   }
@@ -128,6 +152,10 @@
     input.setAttribute('aria-label',input.placeholder);
     input.value = '';
     snapshot = historyData = null;
+    gifs.close();
+    editor.close();
+    profiles.clear();
+    showAttachment();
     setSearch(false);
     setPicker(false);
     feed.replaceChildren();
@@ -145,6 +173,7 @@
     request = token = player = null;
     if (overlay?.matches) showPeople = false;
     drafts.clear();
+    attachments.clear();
     profile.replaceChildren();
     profile.hidden = true;
     select('general');
@@ -169,9 +198,16 @@
     return colors[hash%colors.length];
   }
 
-  function avatar(name) {
+  function avatar(name,image) {
     const icon = element('b',null,'avatar');
     icon.setAttribute('aria-hidden','true');
+    if (image?.startsWith('data:image/jpeg;base64,')) {
+      const picture = element('img');
+      picture.alt = '';
+      picture.src = image;
+      icon.append(picture);
+      return icon;
+    }
     icon.style.setProperty('--hue',hue(name));
     const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
     const mark = document.createElementNS(svg.namespaceURI,'use');
@@ -181,10 +217,22 @@
     return icon;
   }
 
-  function identity(user) {
+  function identity(user,inChat=false) {
     const row = element('div',null,'identity');
     row.style.setProperty('--hue',hue(user.username));
-    row.append(element('strong',user.username),element('span',user.status,'badge '+user.status));
+    const custom = profiles.get(user.profileId);
+    const name = custom?.displayName || user.username;
+    const title = element('strong',name);
+    title.dir = 'auto';
+    if (inChat && custom) {
+      const view = element('button',name,'view-profile');
+      view.setAttribute('aria-label','View profile of @'+user.username);
+      view.onclick = () => editor.open(user,custom);
+      title.replaceChildren(view);
+    }
+    row.append(title);
+    if (inChat && name!==user.username) row.append(element('small','@'+user.username,'handle'));
+    row.append(element('span',user.status,'badge '+user.status));
     return row;
   }
 
@@ -193,7 +241,7 @@
     const list = find('#participants-list');
     const speakers = new Map();
     for (const user of [player,...historyData.messages]) {
-      const key = user.status+'/'+user.username.toLowerCase();
+      const key = user.speaker || user.status+'/'+user.username.toLowerCase();
       if (!speakers.has(key)) speakers.set(key,user);
     }
     list.replaceChildren();
@@ -204,9 +252,10 @@
       const names = element('ul');
       for (const user of group.sort((a,b)=>a.username.localeCompare(b.username))) {
         const item = element('li');
-        item.title = user.username;
+        const custom = profiles.get(user.profileId);
+        item.title = '@'+user.username;
         item.style.setProperty('--hue',hue(user.username));
-        item.append(avatar(user.username),element('strong',user.username));
+        item.append(avatar(user.username,custom?.avatar),element('strong',custom?.displayName || user.username));
         if (user===player) item.append(element('small','You'));
         names.append(item);
       }
@@ -214,17 +263,25 @@
     }
   }
 
-  function post(message) {
+  function post(message,continued) {
     const article = element('article');
     const body = element('div',null,'post');
-    const row = identity(message);
     const sent = new Date(message.sent);
     const time = element('time',clock.format(sent));
     time.dateTime = message.sent;
     time.title = sent.toLocaleString();
-    row.append(time);
-    body.append(row,element('p',message.text));
-    article.append(avatar(message.username),body);
+    if (continued) {
+      article.className = 'continued';
+      article.setAttribute('aria-label','@'+message.username);
+      article.append(time);
+    } else {
+      const row = identity(message,true);
+      row.append(time);
+      body.append(row);
+      article.append(avatar(message.username,profiles.get(message.profileId)?.avatar));
+    }
+    window.renderDoorLinks(body,message.text);
+    article.append(body);
     if (historyData.moderator && message.id && message.id!==owner) {
       const options = element('details');
       const toggle = element('summary','•••');
@@ -257,19 +314,24 @@
     if (!historyData) return;
     const query = search.value.trim().toLowerCase();
     const messages = historyData.messages.filter(message=>
-      !query || message.text.toLowerCase().includes(query) || message.username.toLowerCase().includes(query));
+      !query || message.text.toLowerCase().includes(query) || message.username.toLowerCase().includes(query)
+      || profiles.get(message.profileId)?.displayName?.toLowerCase().includes(query));
     const content = document.createDocumentFragment();
     if (!query && messages.length && messages.length<60) {
       content.append(element('h2','Welcome to '+find('#door-title').textContent+'!','welcome'));
     }
-    let day;
+    let day,last;
     for (const message of messages) {
       const date = calendar.format(new Date(message.sent));
       if (date!==day) {
         content.append(element('div',date,'date'));
         day = date;
+        last = null;
       }
-      content.append(post(message));
+      const continued = !query && message.speaker && message.speaker===last?.speaker
+        && Date.parse(message.sent)-Date.parse(last.sent)<300000;
+      content.append(post(message,continued));
+      last = message;
     }
     const previous = feed.scrollTop;
     feed.replaceChildren(content);
@@ -284,13 +346,22 @@
   }
 
   function render(data,sent) {
-    if (player?.username!==data.username || player.status!==data.status) {
-      profile.replaceChildren(avatar(data.username),identity(data));
-      profile.title = data.username+' · '+data.status+' · My account';
+    // Keep only the current channel's visible profile versions in memory.
+    const visible = new Set([data.profileId,...data.messages.map(m=>m.profileId)]);
+    for (const id of profiles.keys()) if (!visible.has(id)) profiles.delete(id);
+    for (const [id,values] of Object.entries(data.profiles || {})) {
+      if (visible.has(id)) profiles.set(id,values);
+    }
+    if (player?.username!==data.username || player.status!==data.status || player.profileId!==data.profileId || !historyData) {
+      profile.replaceChildren(avatar(data.username,profiles.get(data.profileId)?.avatar),identity(data));
+      profile.title = '@'+data.username+' · Edit Door profile';
       profile.hidden = false;
     }
-    player = {username:data.username,status:data.status};
-    if (player.status!=='Approved') drafts.delete('meeting-corridor');
+    player = {username:data.username,status:data.status,profileId:data.profileId,speaker:data.speaker};
+    if (player.status!=='Approved') {
+      drafts.delete('meeting-corridor');
+      attachments.delete('meeting-corridor');
+    }
     if (controls.hidden) {
       controls.hidden = false;
       input.value = drafts.get(topic) || '';
@@ -331,9 +402,11 @@
         return;
       }
       token = user.token;
+      const body = {...payload,topic};
+      if (profiles.size) body.knownProfiles = [...profiles.keys()];
       const response = await fetch(accountApi+'/door',{
         method:'POST',headers:{...accountHeaders(token,user.id),'Content-Type':'application/json'},
-        body:JSON.stringify({...payload,topic}),signal:task.signal
+        body:JSON.stringify(body),signal:task.signal
       });
       if (task!==request) return;
       if ([401,403].includes(response.status)) {
@@ -343,6 +416,7 @@
           request = null;
           player = null;
           drafts.delete(topic);
+          attachments.delete(topic);
           profile.hidden = true;
           select('general');
           return update();
@@ -355,6 +429,13 @@
         }
         return;
       }
+      if (payload.op==='profile' && !response.ok) {
+        if (response.status===429) {
+          const details = await response.json();
+          return {error:'Wait '+(details?.retryAfter || 10)+'s before saving again.'};
+        }
+        return {error:response.status===400 ? 'Check your picture and profile text.' : 'Could not save your profile. Try again.'};
+      }
       if (response.status===429) {
         note.textContent = 'Wait two seconds between messages.';
         return;
@@ -365,11 +446,14 @@
       if (data.topic!==topic || (topic==='meeting-corridor' && data.status!=='Approved')) throw Error();
       render(data,payload.op==='send');
       if (payload.op==='send') {
-        if (input.value===payload.text) input.value = '';
+        if (draftText()===payload.text) input.value = '';
+        if (attachments.get(topic)===payload.attachment) attachments.delete(topic);
+        showAttachment();
         drafts.delete(topic);
       }
       connection('Connected');
       note.textContent = '';
+      if (payload.op==='profile') return {saved:true};
     } catch {
       if (task===request) {
         connection('Reconnecting');
@@ -387,6 +471,15 @@
     }
   }
 
+  profile.onclick = () => {
+    if (player && historyData) editor.open(player,profiles.get(player.profileId),true);
+  };
+  find('#remove-gif').onclick = () => {
+    attachments.delete(topic);
+    showAttachment();
+    updateInput();
+    input.focus();
+  };
   channelsButton.onclick = () => setChannels(find('#topics').hidden);
   find('#current-server').onclick = () => {
     setChannels(true);
@@ -449,8 +542,9 @@
   };
   form.onsubmit = event => {
     event.preventDefault();
-    if (!controls.hidden && input.value.trim() && input.value.length<=input.maxLength) {
-      update({op:'send',text:input.value});
+    const text = draftText();
+    if (!controls.hidden && text && text.length<=input.maxLength) {
+      update({op:'send',text,attachment:attachments.get(topic)});
       input.focus();
     }
   };
