@@ -295,9 +295,13 @@
 
   function avatar(name,image,speaker) {
     const icon = element('b',null,'avatar');
-    icon.dataset.speaker = speaker || '';
-    icon.setAttribute('role','img');
-    markPresence(icon);
+    if (speaker) {
+      icon.dataset.speaker = speaker;
+      icon.setAttribute('role','img');
+      markPresence(icon);
+    } else {
+      icon.setAttribute('aria-hidden','true');
+    }
     if (image?.startsWith('data:image/jpeg;base64,')) {
       const picture = element('img');
       picture.alt = '';
@@ -402,7 +406,7 @@
       const row = identity(message,true);
       row.append(time);
       body.append(row);
-      article.append(avatar(message.username,profiles.get(message.profileId)?.avatar,message.speaker));
+      article.append(avatar(message.username,profiles.get(message.profileId)?.avatar));
     }
     if (!message.hasImage || message.text!=='[Image]') window.renderDoorLinks(body,message.text);
     const photo = message.hasImage && photos.get(String(message.seq));

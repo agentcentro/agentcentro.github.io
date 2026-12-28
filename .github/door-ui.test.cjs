@@ -260,12 +260,17 @@ test('Repeated posts leave the unsent draft intact during a server pause',async 
 });
 
 test('Presence switches without a new post and fails offline',async t=>{
-  const {find,server,w,refresh}=await openDoor(t,'Approved');
+  const {find,server,w,refresh,speak}=await openDoor(t,'Approved');
+  speak(general,'Player','Approved','Hello');
+  await refresh();
   const dot=find('#participants-list .avatar');
   assert.equal(dot.title,'Offline');
   server.online=['self'];
   await refresh();
   assert.equal(dot.title,'Online');
+  assert.ok(find('article .avatar'));
+  assert.equal(find('article .avatar[data-speaker]'),null);
+  assert.equal(find('article .avatar[data-online]'),null);
   assert.equal(find('#door-user .avatar').dataset.online,'true');
   w.dispatchEvent(new w.Event('offline'));
   assert.equal(dot.title,'Offline');
