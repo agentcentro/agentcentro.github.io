@@ -390,19 +390,29 @@ test('Images require authorized room access, daily slots and explicit approval b
   assert.equal(calls,5);
 });
 
-test('OpenAI checks reject flags, logo verdicts and incomplete responses',async ()=>{
+test('Door uses only free image moderation and allows general violence alone',async ()=>{
   const {imageReviewer}=await import('../supabase/functions/accounts/image-check.mjs');
-  const clean={results:[{flagged:false,categories:{sexual:false}}]};
-  const decision=safe=>({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({safe})}]}]});
   assert.equal(imageReviewer(''),null);
-  const invoke=(...responses)=>imageReviewer('test',async (url,opts)=>{
-    assert.ok(url.startsWith('https://api.openai.com/v1/'));
-    assert.equal(opts.redirect,'error');
-    return Response.json(responses.shift());
-  })('photo');
-  assert.equal(await invoke({results:[{flagged:true}]}),false);
-  assert.equal(await invoke(clean,decision(false)),false);
-  assert.equal(await invoke(clean,decision(true)),true);
-  await assert.rejects(invoke(clean,{}));
-  await assert.rejects(invoke({}));
+  const check=async (flagged,extra={})=>{
+    const calls=[];
+    const safe=await imageReviewer('test',async (url,opts)=>{
+      calls.push(url);
+      assert.equal(opts.redirect,'error');
+      assert.equal(JSON.parse(opts.body).model,'omni-moderation-latest');
+      const categories={sexual:false,violence:false,'violence/graphic':false,...extra};
+      return Response.json({results:[{flagged,categories}]});
+    })('photo');
+    assert.deepEqual(calls,['https://api.openai.com/v1/moderations']);
+    return safe;
+  };
+  assert.equal(await check(false),true);
+  assert.equal(await check(true,{violence:true}),true);
+  assert.equal(await check(true),false);
+  for (const name of ['sexual','violence/graphic','self-harm','hate','unknown']) {
+    assert.equal(await check(true,{violence:true,[name]:true}),false);
+    assert.equal(await check(false,{[name]:true}),false);
+  }
+  await assert.rejects(check(false,{sexual:null}));
+  await assert.rejects(imageReviewer('test',async()=>Response.json({}))('photo'));
+  await assert.rejects(imageReviewer('test',async()=>new Response(null,{status:503}))('photo'));
 });
