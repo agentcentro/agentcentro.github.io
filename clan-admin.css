@@ -1,0 +1,51 @@
+#clan-admin {
+  margin-top: 34px;
+  padding: 0 clamp(14px, 3vw, 24px);
+  border: 1px solid #ffffff20;
+  border-radius: 16px;
+  background: #171324;
+}
+#clan-admin header, #clan-admin li, #clan-admin li div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#clan-admin header, #clan-admin li {
+  justify-content: space-between;
+  padding: 16px 0;
+}
+#clan-admin h2 { font-size: 23px; font-weight: 700; }
+#clan-admin p { margin: 0 0 16px; font-size: 14px; }
+#clan-admin p:empty { display: none; }
+#clan-admin ul { padding: 0; margin: 0; }
+#clan-admin li { border-top: 1px solid #ffffff18; gap: 14px; }
+#clan-admin li div:first-child { flex: 1 1 220px; min-width: 0; }
+#clan-admin strong { overflow-wrap: anywhere; }
+#clan-admin code { width: 100%; font-size: 14px; margin: 0; overflow-wrap: anywhere; }
+#clan-admin span {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: #ffd497;
+  background: #ffb85b17;
+}
+#clan-admin span[data-status="Approved"] { background: #43dfa316; color: #83edbd; }
+#clan-admin button {
+  border: 1px solid #d9bcff40;
+  border-radius: 10px;
+  padding: 10px 15px;
+  min-height: 42px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #e1d6ff;
+  background: #c6a7ff0c;
+}
+#clan-admin button[data-op="ban"] { border-color: #ff738546; color: #ffaabc; background: #ff738512; }
+#clan-admin button:hover:not(:disabled) { border-color: currentColor; }
+#clan-admin button:disabled { opacity: .55; cursor: wait; }
+@media (max-width: 550px) {
+  #clan-admin li div:last-child { width: 100%; }
+  #clan-admin li button { flex: 1; }
+}

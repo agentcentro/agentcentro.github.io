@@ -11,7 +11,25 @@ account separately. The form only checks that the username exists.
 3. Choose **Run workflow** on **main**, paste the line and run it.
 4. Check the run succeeded. Refresh Clan IDs after GitHub's cache updates.
 
-## Reject an application
+## Remove or ban a player
+
+Sign in as `3EPE-A88B-HUHY-2JP2` and open **Account → Manage clan**.
+Check the full ID and status before confirming, especially when a player has
+more than one application. Supabase verifies the owner's session for every
+request. Both actions remove the selected ID from the website roster and
+block it from Door across devices.
+
+- **Remove** lets the player reapply with a new ID.
+- **Ban** also blocks future registrations under the same Roblox username,
+  ignoring capitalization. It leaves other existing IDs alone. A different
+  username can still register because Prestige does not verify Roblox ownership.
+
+The website checks Supabase on each roster load. The next successful approval
+syncs these removals to `members.txt`. If decisions are unavailable, approval
+stops until the service is available. These controls require the Supabase API.
+The buttons on Door messages apply to chat only.
+
+## Reject a pending application through GitHub Actions
 
 In GitHub Actions, choose **reject pending application** to allow another
 signup, or **reject+ban application** to block signup in the original browser
@@ -32,9 +50,10 @@ the workflow refuses the duplicate.
 Deploy the API below before publishing the Join page. GitHub Pages alone
 cannot register accounts or verify PINs. Join creates an account, signs the
 applicant in for 30 days, and shows a private four-character PIN once.
-Use the ID and PIN at /account on any device. Once signed in, choose
-**Create password** to set an optional 15–128 character password. Older
-members can start with their private one-time link. Password creation keeps
+Choose **Create password** on Join or Account in the same browser to set
+an optional 15–128 character password. No invitation or PIN entry is needed
+while signed in. On another device use the ID and PIN or password at /account.
+Password creation keeps
 the current session, signs out other devices and cancels unused sign-in
 links for that ID. Both the PIN and the password then work with the ID.
 The original browser keeps
@@ -79,6 +98,12 @@ For password support, apply the migrations in order through
 publishing the Account page. Keep ACCOUNT_SECRET stable. The password
 verifier uses PBKDF2-SHA256 with 600,000 iterations and an account-specific
 salt derived from that secret. PIN and password failures share a cooldown.
+
+For clan controls, apply `202612280001_clan.sql` after the password migration.
+Deploy the accounts function before publishing the site and approval workflow.
+The public `POST /decisions` route returns only ID and decision. The owner
+list and changes use `POST /clan` with the signed-in session. Keep the
+Supabase URL in `.github/approve.cjs` in sync with `accounts.js`.
 
 ### Door on Join Clan
 

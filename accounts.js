@@ -60,16 +60,32 @@ async function readDecisions(url) {
   return decisions;
 }
 
+async function clanDecisions() {
+  const response = await fetch(accountApi+'/decisions',{
+    method:'POST',cache:'no-store',signal:AbortSignal.timeout(8000)
+  });
+  if (!response.ok) throw Error('Clan decisions unavailable');
+  const {decisions} = await response.json();
+  return decisions.map(({id,state})=>[id,state]);
+}
+
 async function applicationDecisions() {
   const source = rosterUrl('decisions.txt');
   if (source === 'decisions.txt') return readDecisions(source);
   // Decisions are append-only. Either CDN can lag behind a workflow commit.
-  const copies = await Promise.allSettled([
-    readDecisions(source), readDecisions('decisions.txt?check=' + Date.now())
+  const [live,copies] = await Promise.all([
+    clanDecisions(),
+    Promise.allSettled([readDecisions(source), readDecisions('decisions.txt?check=' + Date.now())])
   ]);
   const available = copies.filter(copy => copy.status === 'fulfilled');
   if (!available.length) throw new Error('Application decisions unavailable');
-  return new Map(available.flatMap(copy => [...copy.value]));
+  const combined = new Map(live);
+  for (const copy of available) {
+    for (const [id,state] of copy.value) {
+      if (combined.get(id)!=='BANNED!') combined.set(id,state);
+    }
+  }
+  return combined;
 }
 
 async function isApproved(id, username) {
@@ -202,6 +218,7 @@ async function pinRequest(action,data,headers={}) {
     signal:AbortSignal.timeout(10000)
   }).catch(()=>null);
   if (response?.status === 429) throw Error('Too many attempts. Please wait before trying again.');
+  if (action==='register' && response?.status===403) throw Error('This Roblox username is banned from the clan.');
   if (action==='redeem') {
     if (response?.status === 409) throw Error('This link belongs to another player. Open it in their browser or sign out first.');
     if ([400,401].includes(response?.status)) throw Error('This link has expired or was already used. Sign in with your saved PIN.');

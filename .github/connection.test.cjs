@@ -25,6 +25,7 @@ function browser(t, initial, {blocked=false}={}) {
     const find = selector => w.document.querySelector(selector);
     const run = file => vm.runInContext(fs.readFileSync(file,'utf8'),dom.getInternalVMContext(),{filename:file});
     w.fetch = async (url,options={})=>{
+      if (url.endsWith('/decisions')) return Response.json({decisions:[]});
       if (url.includes('members.txt')) return new Response(player.id+' | '+player.username);
       if (url.includes('decisions.txt')) return new Response('');
       if (url==='/unauthID') return new Response('<script type="text/plain" id="ids"></script>');
@@ -60,11 +61,18 @@ function browser(t, initial, {blocked=false}={}) {
       return saved;
     };
     if (prepare) saved = await prepare(w);
-    if (name==='join') {
+    if (name==='join' && fragment==='pending') {
+      w.localStorage.setItem('prestige.pending.v1',player.id);
+      w.localStorage.setItem('prestige.sent.'+player.id,'yes');
+      const fetch=w.fetch;
+      w.fetch=(url,opts)=>url.includes('members.txt') ? Promise.resolve(new Response('')) : fetch(url,opts);
+      run('join.js');
+    } else if (name==='join') {
       find('#door').showModal = ()=>find('#door').open=true;
       run('door.js');
       assert.ok(find('#door').open);
     } else {
+      run('clan-admin.js');
       run('account.js');
       if (prepare) await find('#refresh').onclick();
     }
@@ -91,9 +99,16 @@ test('A saved Supabase login opens Account and Door without a second PIN',async 
   assert.ok(!b.calls.includes('login'));
 });
 
-test('A private link opens setup, mismatches stay local and a password works after sign-out',async t=>{
-  const b=browser(t);
-  const account=await b.page('account',null,'#welcome='+'a'.repeat(43));
+test('A returning applicant can create a password without a PIN or private link and use it after sign-out',async t=>{
+  const b=browser(t,connected);
+  const join=await b.page('join',null,'pending');
+  assert.equal(join('#join-finished').hidden,false);
+  assert.equal(join('#setup-password').hidden,false);
+  const setupLink=join('#setup-password');
+  assert.equal(setupLink.getAttribute('href'),'/account#create-password');
+  const account=await b.page('account',null,setupLink.hash);
+  assert.equal(account('#login').hidden,true);
+  assert.equal(account('#clan-admin').hidden,true);
   assert.equal(account('#create-password').hidden,false);
   const pw='Travel through snowy Mountains 🌲';
   account('#new-password').value=pw;
@@ -107,6 +122,8 @@ test('A private link opens setup, mismatches stay local and a password works aft
   assert.equal(account('#create-password').hidden,true);
   assert.equal(account('#new-password').value,'');
   assert.ok(!JSON.stringify(b.current()).includes(pw));
+  assert.equal((await b.page('join',null,'pending'))('#setup-password').hidden,true);
+  assert.ok(!b.calls.includes('login') && !b.calls.includes('redeem'));
   const next=await b.page('account',async()=>undefined);
   assert.equal(next('#create-password').hidden,true);
   next('#member-id').value=player.id;

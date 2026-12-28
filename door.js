@@ -82,8 +82,7 @@
         if (user?.token && user.expires>Date.now()) return update();
         login.hidden = false;
         login.textContent = 'Sign in to Prestige ↗';
-        note.textContent = user?.key && !user.token ? 'Open your private Prestige link to sign in automatically.' :
-          'Sign in or apply to chat. Waiting and approved players can enter.';
+        note.textContent = 'Joining signs you in automatically. Waiting and approved players can chat.';
         return;
       }
       token = user.token;

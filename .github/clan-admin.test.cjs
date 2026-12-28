@@ -1,0 +1,110 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const {JSDOM} = require('jsdom');
+
+const owner = {id:'3EPE-A88B-HUHY-2JP2',token:'a'.repeat(43)};
+const approved = {id:'ABCD-2345-EFGH-6789',username:'Player',status:'Approved'};
+const waiting = {id:'WXYZ-2345-EFGH-6789',username:'Player',status:'Waiting'};
+
+function browser(t) {
+  const dom = new JSDOM('<section id="clan-admin" hidden></section>',{
+    url:'https://prestigeclan.com/account',runScripts:'outside-only'
+  });
+  const w = dom.window;
+  t.after(()=>w.close());
+  const panel = w.document.querySelector('#clan-admin');
+  const calls = [];
+  let members = [{id:owner.id,username:'Centroscape',status:'Approved'},approved,waiting];
+  w.TextEncoder = TextEncoder;
+  w.fetch = async (url,options)=>{
+    const body = JSON.parse(options.body);
+    calls.push({url,method:options.method,headers:new Headers(options.headers),body});
+    members = members.filter(player=>player.id!==body.target);
+    return Response.json({members});
+  };
+  for (const file of ['accounts.js','clan-admin.js']) {
+    vm.runInContext(fs.readFileSync(file,'utf8'),dom.getInternalVMContext(),{filename:file});
+  }
+  return {w,panel,calls};
+}
+
+test('Only an owner session loads clan controls and the owner cannot be targeted',async t=>{
+  const {w,panel,calls} = browser(t);
+  for (const user of [null,{id:owner.id},{...waiting,token:'s'.repeat(43)}]) {
+    await w.showClanAdmin(user);
+    assert.equal(panel.hidden,true);
+    assert.equal(panel.childElementCount,0);
+  }
+  assert.equal(calls.length,0);
+  await w.showClanAdmin(owner);
+  assert.equal(calls.length,1);
+  assert.match(calls[0].url,/\/accounts\/clan$/);
+  assert.equal(calls[0].method,'POST');
+  assert.equal(calls[0].headers.get('x-account-session'),owner.token);
+  assert.deepEqual(calls[0].body,{op:'list'});
+  assert.equal(panel.hidden,false);
+  const rows = [...panel.querySelectorAll('li')];
+  assert.deepEqual(rows.map(row=>row.querySelector('code').textContent),[approved.id,waiting.id]);
+  assert.deepEqual(rows.map(row=>row.querySelector('[data-status]').textContent),['Approved','Waiting']);
+  for (const row of rows) {
+    assert.deepEqual([...row.querySelectorAll('button')].map(b=>b.textContent),['Remove','Ban']);
+  }
+  w.dispatchEvent(new w.Event('pagehide'));
+  assert.equal(panel.hidden,true);
+  assert.equal(panel.textContent,'');
+});
+
+test('Cancel keeps both applications and confirmed actions target the selected ID',async t=>{
+  const {w,panel,calls} = browser(t);
+  await w.showClanAdmin(owner);
+  for (const [op,member,impact] of [
+    ['remove',waiting,/can reapply/i],['ban',approved,/cannot reapply/i]
+  ]) {
+    const row = [...panel.querySelectorAll('li')].find(item=>item.textContent.includes(member.id));
+    const button = row.querySelector('[data-op="'+op+'"]');
+    const before = calls.length;
+    let prompt;
+    w.confirm = text=>{ prompt=text; return false; };
+    await button.onclick();
+    assert.ok(prompt.includes(member.id));
+    assert.match(prompt,impact);
+    assert.equal(calls.length,before);
+    assert.ok(panel.contains(row));
+    w.confirm = ()=>true;
+    const pending = button.onclick();
+    assert.ok([...panel.querySelectorAll('button')].every(b=>b.disabled));
+    await pending;
+    assert.equal(calls.length,before+1);
+    assert.deepEqual(calls.at(-1).body,{op,target:member.id});
+    assert.equal(calls.at(-1).headers.get('x-account-session'),owner.token);
+    assert.ok(!panel.textContent.includes(member.id));
+  }
+  assert.equal(panel.querySelectorAll('li').length,0);
+  assert.match(panel.querySelector('[role=status]').textContent,/no other players/i);
+});
+
+test('Expired sessions and late replies cannot restore another player’s controls',async t=>{
+  const {w,panel,calls} = browser(t);
+  await w.showClanAdmin(owner);
+  const oldButton = panel.querySelector('[data-op=ban]');
+  let reply;
+  w.fetch = ()=>new Promise(resolve=>{ reply=resolve; });
+  const refresh = panel.querySelector('header button').onclick();
+  w.showClanAdmin({...approved,token:'s'.repeat(43)});
+  reply(Response.json({members:[waiting]}));
+  await refresh;
+  assert.equal(panel.hidden,true);
+  assert.equal(panel.textContent,'');
+  w.confirm = ()=>true;
+  w.fetch = async ()=>{ calls.push('unexpected'); };
+  await oldButton.onclick();
+  assert.equal(calls.length,1);
+  for (const status of [401,403]) {
+    w.fetch = async ()=>new Response(null,{status});
+    await w.showClanAdmin(owner);
+    assert.equal(panel.hidden,true);
+    assert.equal(panel.textContent,'');
+  }
+});

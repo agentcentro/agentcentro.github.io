@@ -105,10 +105,11 @@
     } catch {
       if (active !== attempt) return;
       clearSetup();
+      window.showClanAdmin?.(null);
       door.hidden = find('#details').hidden = true;
       usePin.hidden = true;
       form.hidden = notice.hidden = false;
-      notice.textContent = 'Could not check your session. Reload to retry or sign in with your PIN.';
+      notice.textContent = 'Could not check your session. Reload to try again.';
       member.readOnly = false;
       return;
     }
@@ -116,6 +117,7 @@
     const connected = Boolean(user?.token);
     const legacy = Boolean(user && !user.expired && !connected);
     find('#details').hidden = !legacy && !connected;
+    window.showClanAdmin?.(connected ? user : null);
     showSetup(user);
     door.hidden = !connected;
     notice.hidden = connected;
@@ -126,7 +128,7 @@
     warning.textContent = legacy ? 'Keep your password and PIN private.' : normalWarning;
     member.readOnly = legacy;
     if (user && !connected) member.value = user.id;
-    if (!connected) notice.textContent = legacy ? 'Open your private Prestige link to sign in automatically and get your PIN.' :
+    if (!connected) notice.textContent = legacy ? 'This saved application is only on this device. Sign in to use Door.' :
       user?.expired ? 'Your session ended. Sign in again to continue.' : 'Sign in to Prestige.';
     if (!legacy && !connected) {
       return;
@@ -179,6 +181,7 @@
     try {
       const saved = await session('get');
       await session('delete');
+      window.showClanAdmin?.(null);
       if (saved?.token) await fetch(accountApi+'/logout',{
         method:'POST',headers:accountHeaders(saved.token,saved.id),signal:AbortSignal.timeout(3000)
       }).catch(()=>null);
@@ -190,7 +193,7 @@
     }
   };
   if (updates) updates.onmessage = () => { forgetPin(); load(); };
-  watchPending(() => !refresh.disabled && ['Pending','Status unavailable'].includes(status.dataset.state), load);
+  watchPending(() => !refresh.disabled && ['Pending','Accepted','Status unavailable'].includes(status.dataset.state), load);
   window.addEventListener('pageshow', event => { if (event.persisted) load(); });
   async function openAccount() {
     if (!location.hash?.startsWith('#welcome=')) return load();

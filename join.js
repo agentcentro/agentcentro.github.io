@@ -289,6 +289,7 @@ document.querySelector('#profile-no').addEventListener('click', () => editUserna
 const checking = document.querySelector('#checking');
 const submitProfile = document.querySelector('#profile-yes');
 const accountLink = document.querySelector('#join-finished a[href="/account"]');
+const passwordLink = document.querySelector('#setup-password');
 
 function showPending(id) {
   document.querySelectorAll('.join-panel form, .join-progress').forEach(el => el.hidden = true);
@@ -306,13 +307,16 @@ async function checkPending() {
     const result = await pendingReceipt();
     if (result.pending) {
       showPending(result.id);
-      const current = await savedAccount().catch(()=>null);
-      if (current?.id === result.id) accountLink.textContent = '@' + current.username;
       if (result.banned) {
         joinTitle.textContent = 'BANNED!';
         document.querySelector('#join-finished p').textContent = 'This application has been banned.';
         document.querySelector('#submission-status').textContent = 'You cannot submit another application from this browser.';
         return;
+      }
+      const current = await savedAccount({verify:true}).catch(()=>null);
+      if (current?.token && current.id === result.id) {
+        accountLink.textContent = '@' + current.username;
+        passwordLink.hidden = current.hasPassword !== false;
       }
       if (result.offline) joinTitle.textContent = 'Approval status unavailable';
       if (!localStorage.getItem('prestige.sent.' + result.id)) {
@@ -362,7 +366,10 @@ profile.addEventListener('submit', async event => {
     document.querySelector('#signin-status').textContent = result.signedIn
       ? 'Signed in as @' + username + '.'
       : 'Automatic sign-in failed. Allow browser storage and sign in with your ID and PIN.';
-    if (result.signedIn) accountLink.textContent = '@' + username;
+    if (result.signedIn) {
+      accountLink.textContent = '@' + username;
+      passwordLink.hidden = false;
+    }
     const applicationId = result.id;
     const contents = applicationMessage({id:applicationId,username,profile:profileUrl,experience:level.value,description});
     document.querySelector('#submission-retry button').onclick = () => sendApplication(contents, applicationId);

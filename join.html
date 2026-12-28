@@ -132,14 +132,13 @@
         <p id="submission-notice">Confirming prepares your application to email to Prestige.</p>
       </form>
       <div id="join-finished" hidden>
-        <p>Save your ID and PIN. Once approved, you’ll find it next to your username on <a href="/clanID">Clan IDs</a>.</p>
+        <p>Once approved, you’ll find your ID next to your username on <a href="/clanID">Clan IDs</a>.</p>
         <code id="application-id"></code>
         <div id="pin-panel" hidden>
           <p>Your private PIN</p>
           <code id="application-pin"></code>
           <p><strong>Never share your PIN, even with clan staff.</strong> It’s shown only once. Save it with your ID to sign in on another device.</p>
           <p id="signin-status" role="status"></p>
-          <p>Want a password too? <a href="/account#create-password">Create a password on your account page</a>.</p>
         </div>
         <p id="submission-status" role="status"></p>
         <div id="submission-retry" hidden>
@@ -149,6 +148,7 @@
         </div>
         <div class="join-actions">
           <a class="button secondary large" href="/account">Sign In</a>
+          <a class="button secondary large" id="setup-password" href="/account#create-password" hidden>Create password</a>
         </div>
       </div>
     </div>
@@ -166,7 +166,7 @@
     <div id="door-feed" role="log" aria-label="Basement chat" tabindex="0"></div>
     <footer>
       <p id="door-note" role="status"></p>
-      <a id="door-login" href="/account" target="_blank" rel="noopener" hidden>Sign in with your Prestige ID and PIN ↗</a>
+      <a id="door-login" href="/account" target="_blank" rel="noopener" hidden>Sign in to Prestige ↗</a>
       <div id="door-controls" hidden>
         <div id="door-user"></div>
         <form id="door-compose">
@@ -176,8 +176,8 @@
       </div>
     </footer>
   </dialog>
-  <script src="accounts.js?v=password2"></script>
-  <script src="door.js?v=members1"></script>
-  <script src="join.js?v=11"></script>
+  <script src="accounts.js?v=clan1"></script>
+  <script src="door.js?v=clan1"></script>
+  <script src="join.js?v=clan1"></script>
 </body>
 </html>

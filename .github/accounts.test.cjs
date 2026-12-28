@@ -11,6 +11,7 @@ test('account and Join use the rejection even when one live copy is stale', asyn
       TextEncoder,AbortSignal,DOMParser:IdParser,location:{hostname:'prestigeclan.com'},
       localStorage:{getItem:k=>storage.get(k),removeItem:k=>storage.delete(k)},
       fetch:async url => {
+        if (url.endsWith('/decisions')) return Response.json({decisions:[]});
         const source = url.startsWith('https:') ? 'raw' : 'site';
         return new Response(url.includes('decisions.txt') && source !== stale ? id + ' | Rejected' : '');
       }
@@ -24,6 +25,35 @@ test('account and Join use the rejection even when one live copy is stale', asyn
 class IdParser {
   parseFromString(html){ return {querySelector:()=>({textContent:html})}; }
 }
+
+test('Live clan removals override a stale approval on Account and Clan IDs',async ()=>{
+  const removed = 'ABCD-2345-EFGH-6789';
+  const banned = 'WXYZ-2345-EFGH-6789';
+  const keep = 'JKMN-2345-EFGH-6789 | Member';
+  const roster = [removed+' | Former',banned+' | Blocked',keep].join('\n');
+  const source = {};
+  let offline = false;
+  const context = vm.createContext({
+    TextEncoder,AbortSignal,DOMParser:IdParser,location:{hostname:'prestigeclan.com'},
+    document:{
+      querySelector:key=>key==='#ids'?source:{},createElement:()=>({}),body:{append(){}}
+    },
+    fetch:async url=>{
+      if (url.endsWith('/decisions')) return offline ? new Response('',{status:503}) :
+        Response.json({decisions:[{id:removed,state:'Rejected'},{id:banned,state:'BANNED!'}]});
+      return new Response(url.includes('members.txt') ? roster : '');
+    }
+  });
+  vm.runInContext(fs.readFileSync('accounts.js','utf8'),context);
+  await vm.runInContext(fs.readFileSync('clan-roster.js','utf8'),context);
+  assert.equal(source.textContent,keep);
+  assert.equal(await context.membershipStatus({id:removed}),'Rejected');
+  assert.equal(await context.membershipStatus({id:banned}),'BANNED!');
+  offline = true;
+  await context.showClanRoster();
+  assert.equal(source.textContent,'');
+  await assert.rejects(context.membershipStatus({id:removed}),/unavailable/);
+});
 
 test('encrypted receipt, duplicate lock, offline state and roster approval', async () => {
   const storage = new Map();

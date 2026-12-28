@@ -32,24 +32,29 @@ export function accountHandler(secret,rpc,roster) {
     if (req.method==='OPTIONS') return new Response(null,{headers});
     try {
       const action = new URL(req.url).pathname.split('/').pop();
-      if (!['login','register','logout','door','session','redeem','password'].includes(action)) return reply(404);
+      if (!['login','register','logout','door','session','redeem','password','clan','decisions'].includes(action)) return reply(404);
       if (req.method!=='POST') return reply(405);
       if (Number(req.headers.get('content-length'))>4000) return reply(413);
       const q = {action};
-      if (['logout','door','session'].includes(action)) {
+      if (action==='decisions') {
+        const result=await rpc(q);
+        return reply(result.status,result.data);
+      }
+      if (['logout','door','session','clan'].includes(action)) {
         const token=req.headers.get('x-account-session');
         if (!token || !/^[\w-]{43}$/.test(token)) return reply(401);
         q.hash=mac('session:'+token);
-        if (action==='door') {
+        if (action==='door' || action==='clan') {
           let data;
           try { data=await req.json(); } catch { return reply(400); }
-          if (data?.op==='send') {
+          const clan = action==='clan';
+          if (!clan && data?.op==='send') {
             if (typeof data.text!=='string' || !data.text.trim() || data.text.length>500) return reply(400);
             q.text=data.text.trim();
-          } else if (['ban','reject'].includes(data?.op)) {
+          } else if (['ban',clan?'remove':'reject'].includes(data?.op)) {
             if (typeof data.target!=='string' || !/^(?:[A-Z0-9]{4}-){3}[A-Z0-9]{4}$/.test(data.target)) return reply(400);
             q.target=data.target;
-          } else if (data?.op!=='read') return reply(400);
+          } else if (data?.op!==(clan?'list':'read')) return reply(400);
           q.op=data.op;
           q.roster=await roster();
         }
