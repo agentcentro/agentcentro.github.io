@@ -95,7 +95,7 @@ function applicationId() {
   return id;
 }
 
-export function accountHandler(secret,rpc,roster,reviewImage=null) {
+export function accountHandler(secret,rpc,roster) {
   const mac = value=>createHmac('sha256',secret).update(value).digest('hex');
   return async req=>{
     if (req.method==='OPTIONS') return new Response(null,{headers});
@@ -152,12 +152,6 @@ export function accountHandler(secret,rpc,roster,reviewImage=null) {
             if (typeof data.text!=='string' || data.text.length>500) return reply(400);
             if (data.image!==undefined) {
               if (!validJpeg(data.image,true)) return reply(400);
-              if (!reviewImage) return reply(503,{code:'image_unavailable'});
-              const slot=await rpc({...q,op:'reserve_image',roster:await roster()});
-              if (slot.status!==200) return reply(slot.status,slot.data);
-              try {
-                if (await reviewImage(data.image)!==true) return reply(422,{code:'image_rejected'});
-              } catch { return reply(503,{code:'image_unavailable'}); }
               q.image=data.image;
             } else if (!data.text.trim()) return reply(400);
             q.text=data.text.trim() || '[Image]';

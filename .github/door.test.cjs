@@ -6,7 +6,7 @@ const {PGlite} = require('@electric-sql/pglite');
 
 const owner='3EPE-A88B-HUHY-2JP2';
 
-async function setup(t,review) {
+async function setup(t) {
   const {accountHandler}=await import('../supabase/functions/accounts/handler.mjs');
   const db=new PGlite();
   t.after(()=>db.close());
@@ -19,7 +19,7 @@ async function setup(t,review) {
   const handler=accountHandler('test',async q=>{
     const rpc=({door:'prestige_door',session:'prestige_session',redeem:'prestige_redeem'})[q.action] || 'prestige_account_request';
     return (await db.query('select public.'+rpc+'($1::jsonb) as value',[JSON.stringify(q)])).rows[0].value;
-  },async()=>roster,review);
+  },async()=>roster);
   const call=(token,body,action='door')=>handler(new Request('https://example.com/'+action,{
     method:'POST',body:JSON.stringify(body),headers:{'x-account-session':token,'x-prestige-id':owner}
   }));
@@ -340,16 +340,10 @@ test('Door accepts rapid chat and pauses only a repeating sender after the third
   assert.equal((await send('different')).status,200);
 });
 
-test('Images require authorized room access, daily slots and explicit approval before storage', async t=>{
+test('Images require valid files and room access without using daily review slots', async t=>{
   const jpeg=Buffer.from('/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCACAAIADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD8qqKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAP/2Q==','base64');
   const image='data:image/jpeg;base64,'+jpeg.toString('base64');
-  let calls=0, verdict=false;
-  const {db,roster,join,call}=await setup(t,async value=>{
-    calls++;
-    assert.equal(value,image);
-    if (verdict==='error') throw Error('offline');
-    return verdict;
-  });
+  const {db,roster,join,call}=await setup(t);
   await db.exec('reset role');
   for (const file of fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql') && f>'202612270003_invites.sql').sort())
     await db.exec(fs.readFileSync('supabase/migrations/'+file,'utf8'));
@@ -359,12 +353,7 @@ test('Images require authorized room access, daily slots and explicit approval b
   assert.equal((await call(a.token,post)).status,403);
   assert.equal((await call(a.token,{...post,image:'https://unsafe.example'})).status,400);
   assert.equal((await call(a.token,{op:'reserve_image'})).status,400);
-  assert.equal(calls,0);
   roster[a.id]=a.username;
-  assert.equal((await call(a.token,post)).status,422);
-  verdict='error';
-  assert.equal((await call(a.token,post)).status,503);
-  verdict=true;
   const sent=await (await call(a.token,post)).json();
   assert.equal(sent.messages.length,1);
   const seq=String(sent.messages[0].seq);
@@ -375,49 +364,11 @@ test('Images require authorized room access, daily slots and explicit approval b
   roster[b.id]=b.username;
   assert.equal((await (await call(b.token,read)).json()).images[seq],image);
   assert.deepEqual((await (await call(b.token,{...read,knownImages:[seq]})).json()).images,{});
-  verdict=false;
-  for (let i=0;i<2;i++) assert.equal((await call(a.token,post)).status,422);
-  assert.equal(calls,5);
-  verdict=true;
-  for (let i=6;i<=50;i++) {
+  for (let i=2;i<=51;i++) {
     assert.equal((await call(a.token,{...post,text:'Upload '+i})).status,200);
   }
-  assert.equal(calls,50);
-  const capped=await call(a.token,post);
-  assert.equal(capped.status,429);
-  assert.equal((await capped.json()).code,'image_limit');
-  assert.equal(calls,50);
-  assert.equal((await call(a.token,{op:'send',text:'text still works'})).status,200);
+  assert.equal((await call(b.token,post)).status,200);
   await db.exec('reset role');
-  assert.equal((await db.query('select count(*)::int as n from prestige_account.door_images')).rows[0].n,46);
-  await db.exec('set role service_role');
-  assert.equal((await call(b.token,post)).status,429);
-  assert.equal(calls,50);
-});
-
-test('Door uses only free image moderation and allows general violence alone',async ()=>{
-  const {imageReviewer}=await import('../supabase/functions/accounts/image-check.mjs');
-  assert.equal(imageReviewer(''),null);
-  const check=async (flagged,extra={})=>{
-    const calls=[];
-    const safe=await imageReviewer('test',async (url,opts)=>{
-      calls.push(url);
-      assert.equal(opts.redirect,'error');
-      assert.equal(JSON.parse(opts.body).model,'omni-moderation-latest');
-      const categories={sexual:false,violence:false,'violence/graphic':false,...extra};
-      return Response.json({results:[{flagged,categories}]});
-    })('photo');
-    assert.deepEqual(calls,['https://api.openai.com/v1/moderations']);
-    return safe;
-  };
-  assert.equal(await check(false),true);
-  assert.equal(await check(true,{violence:true}),true);
-  assert.equal(await check(true),false);
-  for (const name of ['sexual','violence/graphic','self-harm','hate','unknown']) {
-    assert.equal(await check(true,{violence:true,[name]:true}),false);
-    assert.equal(await check(false,{[name]:true}),false);
-  }
-  await assert.rejects(check(false,{sexual:null}));
-  await assert.rejects(imageReviewer('test',async()=>Response.json({}))('photo'));
-  await assert.rejects(imageReviewer('test',async()=>new Response(null,{status:503}))('photo'));
+  assert.equal((await db.query('select count(*)::int as n from prestige_account.door_images')).rows[0].n,52);
+  assert.equal((await db.query('select count(*)::int as n from prestige_account.door_checks')).rows[0].n,0);
 });

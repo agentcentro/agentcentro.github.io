@@ -149,7 +149,7 @@
 
   function showAttachment() {
     preparation++;
-    imageNotice(attachments.get(topic)?.upload ? 'Sending shares this image with OpenAI for a safety check before posting.' : '');
+    imageNotice('');
     const url = attachments.get(topic)?.preview;
     const image = find('#gif-draft img');
     find('#gif-draft').hidden = !url;
@@ -489,7 +489,7 @@
       setAccess();
       updateInput();
     }
-    if (payload.image) imageNotice('Checking image before posting…');
+    if (payload.image) imageNotice('Uploading image…');
     const timeout = setTimeout(()=>task.abort(),payload.image ? 35000 : 12000);
     try {
       const user = await session('get');
@@ -530,8 +530,8 @@
         return;
       }
       if (payload.image && !response.ok && response.status!==429) {
-        imageNotice(response.status===422 ? 'Image blocked by the safety check. Choose a different image.' :
-          'Image not sent. The safety check could not finish.');
+        imageNotice([400,413].includes(response.status) ? 'Invalid or oversized image. Choose another file.' :
+          'Image not sent. Try again later.');
         return;
       }
       if (payload.op==='profile' && !response.ok) {
@@ -544,7 +544,6 @@
       if (response.status===429) {
         const details = await response.json().catch(()=>null);
         if (task!==request) return;
-        if (details?.code==='image_limit') return imageNotice('Door has used all 50 shared image checks today. Checks reset at midnight UTC.');
         if (payload.image) showAttachment();
         pauseSending(details?.retryAfter || 1);
         return;

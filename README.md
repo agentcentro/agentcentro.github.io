@@ -135,23 +135,11 @@ the domain and path without requesting the linked page.
 
 Use the plus button or paste a picture in the message box. The browser converts
 PNG, WebP and JPEG files up to 10 MB to one still JPEG, at most 1024 pixels
-on its longest side and 144 KiB. Sending the draft shares the picture with
-OpenAI's free moderation endpoint. There is no dedicated logo or text
-recognition. Automated moderation can miss content or reject safe pictures.
-These checks apply to chat uploads, not avatars, links or GIPHY results.
+on its longest side and 144 KiB. Door validates the file format and size and
+checks room access before saving. Uploads have no automated content review
+or daily review quota. Use the owner menu for manual moderation.
 
-Apply `supabase/migrations/202612280005_door_images.sql` after the repeat
-limit migration, deploy the accounts function, and set `DOOR_OPENAI_KEY`
-in Supabase Edge Function Secrets. Use a dedicated API project with access
-to Moderations. Never put the key in the site or repository.
-Uploads stay blocked if the key is missing or mandatory moderation fails.
-Door allows general violence alone, including ordinary gameplay. Graphic
-violence and all other flagged categories block the upload. Apply
-`supabase/migrations/202612280006_door_remove_player_limit.sql` after the
-image migration to remove the per-player cap. Door shares 50 checks per UTC day.
-Rejected and failed checks count.
-
-Only approved photos are stored with messages in the private database.
+Photos are stored with messages in the private database.
 The same room and block checks apply when fetching them. Photos remain
 stored with their messages even after they leave the 60-message view.
 

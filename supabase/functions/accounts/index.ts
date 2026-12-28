@@ -1,5 +1,4 @@
 import { accountHandler } from './handler.mjs';
-import { imageReviewer } from './image-check.mjs';
 
 const url = Deno.env.get('SUPABASE_URL')!;
 const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -45,4 +44,4 @@ Deno.serve(accountHandler(secret, async (q: {action:string}) => {
   });
   if (!result.ok) throw Error('Account database unavailable');
   return result.json();
-},roster,imageReviewer(Deno.env.get('DOOR_OPENAI_KEY'))));
+},roster));
