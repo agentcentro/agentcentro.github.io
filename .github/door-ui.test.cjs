@@ -209,3 +209,34 @@ test('A delayed meeting poll cannot put private messages into general',async t=>
   assert.equal(find('#door-feed article p').textContent,'Open chat');
   assert.ok(!find('#door-feed').textContent.includes('Private chat'));
 });
+
+test('Custom profiles and consecutive posts follow the speaker, even with duplicate names',async t=>{
+  const {w,find,refresh}=await openDoor(t,'Approved');
+  const profileId='bb476051-3b35-4fdb-a2a0-4dedf8cdde1c';
+  const messages=['one','one','two'].map((speaker,seq)=>({
+    username:'Someone',speaker,profileId:speaker==='one'?profileId:null,
+    status:'Waiting',sent:new Date().toISOString(),seq,text:'https://example.org/'+seq
+  }));
+  const calls=[];
+  w.fetch=async (url,opts)=>{
+    const {knownProfiles=[]}=JSON.parse(opts.body);
+    calls.push(knownProfiles);
+    const profiles=knownProfiles.includes(profileId)?{}:{[profileId]:{displayName:'Fox',bio:'Hi',avatar:null}};
+    return Response.json({username:'Player',status:'Approved',topic:general,messages,profiles});
+  };
+  await refresh();
+  await refresh();
+  assert.deepEqual(calls,[[],[profileId]]);
+  assert.equal(w.document.querySelectorAll('article.continued').length,1);
+  assert.equal(find('article .view-profile').textContent,'Fox');
+  assert.equal(find('article .handle').textContent,'@Someone');
+  assert.equal(find('.continued .door-card').href,'https://example.org/1');
+  assert.match(find('#participants-list').textContent,/Fox/);
+  const modal=find('#door-profile');
+  modal.showModal=()=>modal.open=true;
+  modal.close=()=>modal.open=false;
+  find('.view-profile').click();
+  assert.ok(modal.open);
+  assert.equal(find('#profile-about').textContent,'Hi');
+  assert.ok(find('#profile-fields').hidden);
+});

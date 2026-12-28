@@ -114,10 +114,21 @@ to the full page. New applicants sign in automatically. Guests cannot enter.
 - **@Meeting-corridor** is restricted to approved members. Supabase checks
   the signed-in ID and username against the server's roster on every request.
 
-Apply `202612280002_door_topics.sql` after the clan migration. Deploy the accounts
-function before publishing the new page. Door requests use `topic` values
+After the clan migration, apply `202612280002_door_topics.sql` followed by
+`202612280003_door_profiles.sql`. Deploy the accounts function before
+publishing the new page. Door requests use `topic` values
 `general` and `meeting-corridor`. Older clients that omit the topic receive
 general only. Unsent drafts stay in memory separately for each topic.
+
+Select your name at the bottom of the channel list to edit your picture,
+display name and bio. Profile saves have a ten-second cooldown. The browser
+crops pictures to a square JPEG, using a still frame for animated uploads.
+Door profiles do not change the Roblox username or clan permissions.
+
+The GIF button searches GifCities and adds a selection to the draft. Press
+Send to share it. Searches go to the Internet Archive. GIFs and YouTube
+thumbnails load from their respective image hosts. Other link cards show
+the domain and path without requesting the linked page.
 
 After retiring the guest endpoint, apply
 `supabase/migrations/202612270004_retire_guests.sql` to block the IDs

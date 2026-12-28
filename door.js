@@ -385,6 +385,7 @@
       request.abort();
     }
     clearTimeout(timer);
+    const sentGif = attachments.get(topic);
     const task = request = new AbortController();
     task.poll = payload.op==='read';
     if (!task.poll) {
@@ -447,7 +448,7 @@
       render(data,payload.op==='send');
       if (payload.op==='send') {
         if (draftText()===payload.text) input.value = '';
-        if (attachments.get(topic)===payload.attachment) attachments.delete(topic);
+        if (attachments.get(topic)===sentGif) attachments.delete(topic);
         showAttachment();
         drafts.delete(topic);
       }
@@ -544,7 +545,7 @@
     event.preventDefault();
     const text = draftText();
     if (!controls.hidden && text && text.length<=input.maxLength) {
-      update({op:'send',text,attachment:attachments.get(topic)});
+      update({op:'send',text});
       input.focus();
     }
   };
