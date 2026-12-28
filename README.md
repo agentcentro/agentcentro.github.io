@@ -146,8 +146,9 @@ in Supabase Edge Function Secrets. Use a dedicated API project with access
 to Moderations. Never put the key in the site or repository.
 Uploads stay blocked if the key is missing or mandatory moderation fails.
 Door allows general violence alone, including ordinary gameplay. Graphic
-violence and all other flagged categories block the upload. Each authorized
-attempt reserves one of five checks per account and 50 per site per UTC day.
+violence and all other flagged categories block the upload. Apply
+`supabase/migrations/202612280006_door_remove_player_limit.sql` after the
+image migration to remove the per-player cap. Door shares 50 checks per UTC day.
 Rejected and failed checks count.
 
 Only approved photos are stored with messages in the private database.

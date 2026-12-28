@@ -377,17 +377,22 @@ test('Images require authorized room access, daily slots and explicit approval b
   assert.deepEqual((await (await call(b.token,{...read,knownImages:[seq]})).json()).images,{});
   verdict=false;
   for (let i=0;i<2;i++) assert.equal((await call(a.token,post)).status,422);
+  assert.equal(calls,5);
+  verdict=true;
+  for (let i=6;i<=50;i++) {
+    assert.equal((await call(a.token,{...post,text:'Upload '+i})).status,200);
+  }
+  assert.equal(calls,50);
   const capped=await call(a.token,post);
   assert.equal(capped.status,429);
   assert.equal((await capped.json()).code,'image_limit');
-  assert.equal(calls,5);
+  assert.equal(calls,50);
   assert.equal((await call(a.token,{op:'send',text:'text still works'})).status,200);
   await db.exec('reset role');
-  assert.equal((await db.query('select count(*)::int as n from prestige_account.door_images')).rows[0].n,1);
-  await db.exec("insert into prestige_account.accounts(id,username,verifier) select 'cap'||i,'cap','x' from generate_series(1,9) i; insert into prestige_account.door_checks select (now() at time zone 'UTC')::date,'cap'||i,5 from generate_series(1,9) i;");
+  assert.equal((await db.query('select count(*)::int as n from prestige_account.door_images')).rows[0].n,46);
   await db.exec('set role service_role');
   assert.equal((await call(b.token,post)).status,429);
-  assert.equal(calls,5);
+  assert.equal(calls,50);
 });
 
 test('Door uses only free image moderation and allows general violence alone',async ()=>{

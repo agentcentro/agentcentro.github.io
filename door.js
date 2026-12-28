@@ -149,7 +149,7 @@
 
   function showAttachment() {
     preparation++;
-    imageNotice(attachments.get(topic)?.upload ? 'Sending shares this image with OpenAI for a safety check before posting. Up to 5 checks daily.' : '');
+    imageNotice(attachments.get(topic)?.upload ? 'Sending shares this image with OpenAI for a safety check before posting.' : '');
     const url = attachments.get(topic)?.preview;
     const image = find('#gif-draft img');
     find('#gif-draft').hidden = !url;
@@ -544,7 +544,7 @@
       if (response.status===429) {
         const details = await response.json().catch(()=>null);
         if (task!==request) return;
-        if (details?.code==='image_limit') return imageNotice('Daily image limit reached. Checks reset at midnight UTC.');
+        if (details?.code==='image_limit') return imageNotice('Door has used all 50 shared image checks today. Checks reset at midnight UTC.');
         if (payload.image) showAttachment();
         pauseSending(details?.retryAfter || 1);
         return;
