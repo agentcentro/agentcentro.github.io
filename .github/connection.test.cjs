@@ -70,6 +70,7 @@ function browser(t, initial, {blocked=false}={}) {
     } else if (name==='door') {
       run('door-profile.js');
       run('door-links.js');
+      run('door-gifs.js');
       run('door.js');
     } else {
       run('clan-admin.js');

@@ -1,6 +1,18 @@
 (() => {
   const videoHosts = new Set(['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com']);
 
+  function gifImage(url) {
+    if (url.protocol!=='https:' || url.port) return;
+    let match;
+    if (['giphy.com','www.giphy.com'].includes(url.hostname))
+      match = url.pathname.match(/^\/gifs\/(?:[\w-]+-)?([a-zA-Z0-9]{5,64})\/?$/);
+    else if (/^media[0-4]?\.giphy\.com$/.test(url.hostname))
+      match = url.pathname.match(/^\/media\/(?:[\w-]+\/)?([a-zA-Z0-9]{5,64})\/giphy\.gif$/);
+    else if (url.hostname==='i.giphy.com')
+      match = url.pathname.match(/^\/([a-zA-Z0-9]{5,64})\.gif$/);
+    if (match) return 'https://media.giphy.com/media/'+match[1]+'/giphy.gif';
+  }
+
   function videoInfo(url) {
     if (url.port) return;
     const [,route,segment] = url.pathname.split('/');
@@ -48,9 +60,16 @@
     catch { return path; }
   }
 
-  function cardFor(url) {
+  function cardFor(url,gif) {
     const card = anchor(url,'door-card');
     const title = document.createElement('strong');
+    if (gif) {
+      card.classList.add('door-gif');
+      title.textContent = 'Open GIF on '+url.hostname;
+      card.append(title);
+      previewImage(card,gif);
+      return card;
+    }
     const host = document.createElement('small');
     host.textContent = url.host;
     card.append(host,title);
@@ -96,7 +115,9 @@
       paragraph.append(text.slice(cursor,match.index),inline);
       cursor = match.index+raw.length;
       if (previews.size<3 && !previews.has(url.href)) {
-        previews.set(url.href,cardFor(url));
+        const gif = gifImage(url);
+        if (gif && raw===text.trim()) paragraph.hidden = true;
+        previews.set(url.href,cardFor(url,gif));
       }
     }
     paragraph.append(text.slice(cursor));

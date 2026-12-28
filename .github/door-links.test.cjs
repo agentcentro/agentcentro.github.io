@@ -65,11 +65,20 @@ test('Markup, credentials, unsafe schemes and malformed links stay inert',t=>{
   assert.equal(path.querySelector('.door-card strong').textContent,'<script>');
 });
 
-test('Old GIF messages remain ordinary links without embedded media',t=>{
-  for (const url of ['https://tenor.com/view/thumbs-up-gif-27445827','https://giphy.com/gifs/JIX9t2j0ZTN9S','https://blob.gifcities.org/gifcities/OZYR3IIJ6MSOSIS2K7BGFYTHIVZYW3KT.gif']) {
+test('Non-GIPHY GIF messages remain ordinary links without embedded media',t=>{
+  for (const url of ['https://tenor.com/view/thumbs-up-gif-27445827','https://giphy.com.fake.test/gifs/JIX9t2j0ZTN9S','https://blob.gifcities.org/gifcities/OZYR3IIJ6MSOSIS2K7BGFYTHIVZYW3KT.gif']) {
     const post = render(t,url);
     assert.equal(post.querySelector('img,iframe,video'),null);
     assert.equal(post.querySelector('p').hidden,false);
     assert.equal(post.querySelector('p a').href,url);
+  }
+});
+
+test('GIPHY links display inline and preserve captions',t=>{
+  for (const caption of ['','Hi ']) {
+    const url = 'https://giphy.com/gifs/JIX9t2j0ZTN9S';
+    const post = render(t,caption+url);
+    assert.equal(post.querySelector('.door-gif img').src,'https://media.giphy.com/media/JIX9t2j0ZTN9S/giphy.gif');
+    assert.equal(post.querySelector('p').hidden,!caption);
   }
 });

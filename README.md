@@ -125,7 +125,10 @@ display name and bio. Profile saves have a ten-second cooldown. The browser
 crops pictures to a square JPEG, using a still frame for animated uploads.
 Door profiles do not change the Roblox username or clan permissions.
 
-YouTube thumbnails load from YouTube. Other link cards show
+Door searches GIPHY directly from the browser with a G rating. The browser
+API key in door.html is visible to visitors. Selecting a GIF previews it
+in the draft. Sending stores the GIPHY share link alongside any caption.
+GIFs and YouTube thumbnails load from their providers. Other link cards show
 the domain and path without requesting the linked page.
 
 After retiring the guest endpoint, apply
