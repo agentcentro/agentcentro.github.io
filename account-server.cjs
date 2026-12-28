@@ -15,7 +15,7 @@ const passwordVerifier = (password,salt) => derive(password,salt,600000,32,'sha2
 function servePage(req,res) {
   let file = req.url.split('?')[0].slice(1) || 'index';
   if (/^(index|account|join|door|unauthID|clanID)$/.test(file)) file += '.html';
-  if (!/^(?:(?:index|account|join|door|unauthID|clanID)\.html|(?:account|accounts|clan-admin|clan-roster|door|join|clean-url|login|script|id-list)\.js|(?:style|door|clan-admin|id-list)\.css|(?:members|decisions)\.txt|assets\/prestige-(?:hat|tab-32)\.png)$/.test(file)) return false;
+  if (!/^(?:(?:index|account|join|door|unauthID|clanID)\.html|(?:account|accounts|clan-admin|clan-roster|door|join|clean-url|login|script|id-list)\.js|(?:style|door|clan-admin|id-list)\.css|door-(?:profile|links|gifs)\.(?:js|css)|(?:members|decisions)\.txt|assets\/prestige-(?:hat|tab-32)\.png)$/.test(file)) return false;
   const types = {js:'text/javascript',html:'text/html',css:'text/css',txt:'text/plain',png:'image/png'};
   const data = readFileSync(path.join(__dirname,file));
   res.writeHead(200,{'Content-Type':types[file.split('.').pop()],'Cache-Control':'no-store'});

@@ -1,0 +1,115 @@
+(() => {
+  const gifURL = /^https:\/\/blob\.gifcities\.org\/gifcities\/[A-Z2-7]{32}\.gif$/;
+  const videoHosts = new Set(['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com']);
+
+  function videoInfo(url) {
+    if (url.port) return;
+    const [,route,segment] = url.pathname.split('/');
+    let id, shorts = false;
+    if (url.hostname==='youtu.be') id = route;
+    else if (videoHosts.has(url.hostname)) {
+      if (route==='watch') id = url.searchParams.get('v');
+      if (['shorts','live','embed'].includes(route)) {
+        shorts = route==='shorts';
+        id = segment;
+      }
+    }
+    if (id && /^[a-zA-Z0-9_-]{11}$/.test(id)) return {id,shorts};
+  }
+
+  function anchor(url,className) {
+    const link = document.createElement('a');
+    link.className = className;
+    link.href = url.href;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.referrerPolicy = 'no-referrer';
+    link.dir = 'ltr';
+    return link;
+  }
+
+  function previewImage(card,src) {
+    const image = document.createElement('img');
+    image.referrerPolicy = 'no-referrer';
+    image.loading = 'lazy';
+    image.decoding = 'async';
+    image.alt = '';
+    image.onerror = () => {
+      card.classList.add('door-media-error');
+      image.remove();
+    };
+    image.src = src;
+    card.append(image);
+  }
+
+  function pathLabel(url) {
+    const path = url.pathname.split('/').filter(Boolean).join(' / ');
+    if (!path) return 'Open website';
+    try { return decodeURIComponent(path).replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g,''); }
+    catch { return path; }
+  }
+
+  function cardFor(url,gif) {
+    const card = anchor(url,'door-card');
+    const title = document.createElement('strong');
+    if (gif) {
+      card.classList.add('door-gif');
+      title.textContent = 'Open GIF on GifCities';
+      card.append(title);
+      previewImage(card,url.href);
+      return card;
+    }
+    const host = document.createElement('small');
+    host.textContent = url.host;
+    card.append(host,title);
+    const video = videoInfo(url);
+    if (video) {
+      card.classList.add('door-video');
+      title.textContent = video.shorts ? 'Watch on YouTube Shorts' : 'Watch on YouTube';
+      previewImage(card,'https://i.ytimg.com/vi/'+video.id+'/hqdefault.jpg');
+    } else {
+      // Never contact an arbitrary destination just to show its preview.
+      title.textContent = pathLabel(url);
+    }
+    return card;
+  }
+
+  function trimEnd(token) {
+    // Preserve the balanced parentheses in links such as Wikipedia titles.
+    const pairs = {')':'(',']':'[','}':'{'};
+    let value = token;
+    while (value) {
+      const last = value.at(-1);
+      const open = pairs[last];
+      if (open ? value.split(last).length<=value.split(open).length : !/[.,?!;:'’”»…]/.test(last)) break;
+      value = value.slice(0,-1);
+    }
+    return value;
+  }
+
+  window.renderDoorLinks = function(body,text) {
+    const paragraph = document.createElement('p');
+    const previews = new Map();
+    let cursor = 0;
+    for (const match of text.matchAll(/(?:https?:\/\/|www\.)[^\s<>"\x60]+/gi)) {
+      if (match.index && !/[\s([{"'<“‘]/.test(text[match.index-1])) continue;
+      const raw = trimEnd(match[0]);
+      if (/[\\\u0000-\u001f\u202a-\u202e\u2066-\u2069]/.test(raw)) continue;
+      let url;
+      try { url = new URL(/^www\./i.test(raw) ? 'https://'+raw : raw); }
+      catch { continue; }
+      if (!['https:','http:'].includes(url.protocol) || url.username || url.password) continue;
+      const inline = anchor(url,'door-link');
+      inline.textContent = raw;
+      paragraph.append(text.slice(cursor,match.index),inline);
+      cursor = match.index+raw.length;
+      if (previews.size<3 && !previews.has(url.href)) {
+        const gif = gifURL.test(raw);
+        if (gif && raw===text.trim()) paragraph.hidden = true;
+        previews.set(url.href,cardFor(url,gif));
+      }
+    }
+    paragraph.append(text.slice(cursor));
+    body.append(paragraph,...previews.values());
+  };
+})();

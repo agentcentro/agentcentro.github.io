@@ -167,6 +167,102 @@ test('Door isolates Meeting-corridor from general and verifies approval for ever
   await checkMessages(admin,general,['Before topics']);
 });
 
+test('Door profiles use the session, isolate room participants and refresh cached avatars',async t=>{
+  const {db,roster,call,join}=await setup(t);
+  await db.exec('reset role');
+  for (const file of fs.readdirSync('supabase/migrations').filter(file=>file.endsWith('.sql') && file>'202612270003_invites.sql').sort()) {
+    await db.exec(fs.readFileSync('supabase/migrations/'+file,'utf8'));
+  }
+  for (const role of ['anon','authenticated']) {
+    await db.exec('set role '+role);
+    await assert.rejects(db.query('select * from prestige_account.door_profiles'),/permission denied/);
+  }
+  await db.exec('set role service_role');
+  const first=await join('Player');
+  const second=await join('Player');
+  const reader=await join('Reader');
+  roster[first.id]=first.username;
+  roster[reader.id]=reader.username;
+  const general={op:'read',topic:'general'};
+  const meeting={op:'read',topic:'meeting-corridor'};
+  const edit={op:'profile',displayName:'Nova',bio:'Hello!',avatar:null};
+  const read=async (user,body=general)=>{
+    const response=await call(user.token,body);
+    assert.equal(response.status,200);
+    return response.json();
+  };
+  assert.equal((await call('',edit)).status,401);
+  assert.equal((await call('a'.repeat(43),edit)).status,401);
+  assert.equal((await call(second.token,{...meeting,...edit,roster})).status,403);
+  const initial=await read(second);
+  assert.match(initial.speaker,/^[a-f0-9-]{36}$/);
+  assert.equal(initial.profileId,null);
+  assert.deepEqual(initial.profiles,{});
+
+  // A blank 128x128 JPEG, independent of browser or image-library availability.
+  const prefix='data:image/jpeg;base64,';
+  const jpeg=Buffer.from('/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCACAAIADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD8qqKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAP/2Q==','base64');
+  const wrongShape=Buffer.from(jpeg);
+  wrongShape.writeUInt16BE(512,jpeg.indexOf(Buffer.from([0xff,0xc0]))+5);
+  const avatar=prefix+jpeg.toString('base64');
+  const profile={...edit,avatar};
+  for (const invalid of [
+    {avatar:'javascript:invalid'}, {avatar:'data:image/png;base64,'+jpeg.toString('base64')},
+    {avatar:prefix+'bad'}, {avatar:prefix+wrongShape.toString('base64')}, {avatar:avatar.slice(0,-4)},
+    {avatar:prefix+Buffer.alloc(32769).toString('base64')},
+    {displayName:'x'.repeat(33)}, {displayName:'a\nb'}, {bio:'x'.repeat(161)}, {bio:[]},
+    {knownProfiles:['invalid']}, {knownProfiles:Array(62).fill(crypto.randomUUID())}
+  ]) {
+    assert.equal((await call(first.token,{...edit,...invalid})).status,400);
+  }
+  assert.equal((await call(first.token,{...general,text:'x'.repeat(4100)})).status,413);
+  assert.equal((await call(first.token,{...edit,avatar:'a'.repeat(49999)})).status,413);
+
+  const updated=await read(first,{...profile,displayName:'  Nova  ',id:owner,username:'Centroscape',target:second.id,moderator:true});
+  const version=updated.profileId;
+  assert.match(version,/^[a-f0-9-]{36}$/);
+  assert.notEqual(updated.speaker,version);
+  assert.notEqual(updated.speaker,initial.speaker);
+  assert.equal(updated.moderator,false);
+  assert.equal(updated.username,first.username);
+  assert.equal(updated.status,'Approved');
+  assert.deepEqual(updated.profiles,{[version]:{displayName:'Nova',bio:'Hello!',avatar}});
+  assert.equal((await read(second)).profileId,null);
+  assert.deepEqual((await read(reader)).profiles,{});
+  const cooldown=await call(first.token,edit);
+  assert.equal(cooldown.status,429);
+  const {code,retryAfter}=await cooldown.json();
+  assert.equal(code,'profile_cooldown');
+  assert.ok(retryAfter>0 && retryAfter<=10);
+
+  await read(first,{...meeting,op:'send',text:'Meeting'});
+  const room=await read(reader,meeting);
+  assert.deepEqual(room.profiles,updated.profiles);
+  assert.equal(room.messages[0].profileId,version);
+  assert.equal(room.messages[0].speaker,updated.speaker);
+  assert.equal(room.messages[0].id,null);
+  assert.ok(!JSON.stringify(room).includes(first.id));
+  assert.deepEqual((await read(reader,general)).profiles,{});
+  const cached=await read(reader,{...meeting,knownProfiles:[version]});
+  assert.deepEqual(cached.profiles,{});
+  assert.equal(cached.messages[0].profileId,version);
+
+  await db.exec('reset role');
+  await db.query("update prestige_account.door_profiles set edited=now()-interval '11 seconds' where player=$1",[first.id]);
+  await db.exec('set role service_role');
+  const reset=await read(first,{...edit,displayName:'',bio:'',knownProfiles:[version]});
+  assert.notEqual(reset.profileId,version);
+  assert.equal(reset.speaker,updated.speaker);
+  const fresh=await read(reader,{...meeting,knownProfiles:[version]});
+  assert.deepEqual(fresh.profiles,{[reset.profileId]:{displayName:'',bio:'',avatar:null}});
+  assert.equal(fresh.messages[0].profileId,reset.profileId);
+  roster[first.id]=null;
+  assert.equal((await call(first.token,edit)).status,403);
+  assert.deepEqual((await read(reader,meeting)).profiles,{});
+  await call(second.token,{},'logout');
+  assert.equal((await call(second.token,edit)).status,401);
+});
+
 test('A private invite signs in only its assigned account and issues a usable PIN once',async t=>{
   const {db,call,join}=await setup(t);
   for (const role of ['anon','authenticated']) {

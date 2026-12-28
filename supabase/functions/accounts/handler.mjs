@@ -10,6 +10,71 @@ const reply = (status,data=null) => Response.json(data,{status,headers});
 const random = () => randomBytes(32).toString('base64url');
 const pinPair = () => randomInt(10)+String.fromCharCode(97+randomInt(26));
 const encoder = new TextEncoder();
+const profileBodyLimit = 48*1024;
+const profileId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+// Check the actual byte count even when the browser doesn't send Content-Length.
+async function doorBody(req) {
+  let size=0;
+  const decoder=new TextDecoder('utf-8',{fatal:true});
+  let json='';
+  for await (const chunk of req.body) {
+    size+=chunk.length;
+    if (size>profileBodyLimit) return null;
+    json+=decoder.decode(chunk,{stream:true});
+  }
+  const data=JSON.parse(json+decoder.decode());
+  if (data?.op!=='profile' && size>4000) return null;
+  return {data};
+}
+
+// Accept only small square JPEGs generated from the browser's canvas.
+// Read dimensions from the frame header, never from client-supplied metadata.
+function validAvatar(url) {
+  if (url===null) return true;
+  const prefix='data:image/jpeg;base64,';
+  if (typeof url!=='string' || !url.startsWith(prefix)) return false;
+  const encoded=url.slice(prefix.length);
+  let bytes;
+  try { bytes=atob(encoded); } catch { return false; }
+  if (bytes.length>32768 || btoa(bytes)!==encoded || !bytes.startsWith('\xff\xd8')) return false;
+  const byte=i=>bytes.charCodeAt(i);
+  const word=i=>byte(i)*256+byte(i+1);
+  let frame=false, scan=false, quantization=false, huffman=false;
+  let i=2;
+  while (i<bytes.length) {
+    if (byte(i++)!==0xff) return false;
+    while (byte(i)===0xff) i++;
+    const marker=byte(i++);
+    if (marker===0xd9) return scan && i===bytes.length;
+    const length=word(i);
+    if (!(length>=2 && i+length<=bytes.length)) return false;
+    if (marker===0xc0 || marker===0xc2) {
+      const height=word(i+3), width=word(i+5);
+      if (frame || byte(i+2)!==8 || height!==width || width<128 || width>256 ||
+        ![1,3].includes(byte(i+7)) || length!==8+3*byte(i+7)) return false;
+      frame=true;
+    } else if (marker===0xdb) quantization=true;
+    else if (marker===0xc4) huffman=true;
+    else if (marker===0xda) {
+      if (!frame || !quantization || !huffman || length<8) return false;
+      scan=true;
+      i+=length;
+      const start=i;
+      // Skip compressed pixels, including byte stuffing and restart markers.
+      while (i<bytes.length) {
+        if (byte(i)!==0xff) i++;
+        else if (byte(i+1)===0 || (byte(i+1)>=0xd0 && byte(i+1)<=0xd7)) i+=2;
+        else break;
+      }
+      if (i===start) return false;
+      continue;
+    } else if (!(marker>=0xe0 && marker<=0xef) && marker!==0xdd && marker!==0xfe) return false;
+    i+=length;
+  }
+  return false;
+}
+
 async function passwordVerifier(password,salt) {
   const key=await crypto.subtle.importKey('raw',encoder.encode(password),'PBKDF2',false,['deriveBits']);
   const bits=await crypto.subtle.deriveBits({
@@ -34,7 +99,7 @@ export function accountHandler(secret,rpc,roster) {
       const action = new URL(req.url).pathname.split('/').pop();
       if (!['login','register','logout','door','session','redeem','password','clan','decisions'].includes(action)) return reply(404);
       if (req.method!=='POST') return reply(405);
-      if (Number(req.headers.get('content-length'))>4000) return reply(413);
+      if (Number(req.headers.get('content-length'))>(action==='door'?profileBodyLimit:4000)) return reply(413);
       const q = {action};
       if (action==='decisions') {
         const result=await rpc(q);
@@ -46,13 +111,34 @@ export function accountHandler(secret,rpc,roster) {
         q.hash=mac('session:'+token);
         if (action==='door' || action==='clan') {
           let data;
-          try { data=await req.json(); } catch { return reply(400); }
           const clan = action==='clan';
+          try {
+            if (clan) data=await req.json();
+            else {
+              const body=await doorBody(req);
+              if (!body) return reply(413);
+              data=body.data;
+            }
+          } catch { return reply(400); }
           if (!clan) {
             q.topic=data?.topic===undefined ? 'general' : data.topic;
             if (!['general','meeting-corridor'].includes(q.topic)) return reply(400);
+            if (data?.knownProfiles!==undefined) {
+              const ids=data.knownProfiles;
+              if (!Array.isArray(ids) || ids.length>61 ||
+                !ids.every(id=>typeof id==='string' && profileId.test(id))) return reply(400);
+              q.knownProfiles=ids;
+            }
           }
-          if (!clan && data?.op==='send') {
+          if (!clan && data?.op==='profile') {
+            if (typeof data.displayName!=='string' || typeof data.bio!=='string') return reply(400);
+            q.displayName=data.displayName.trim().normalize('NFC');
+            q.bio=data.bio.trim().normalize('NFC');
+            if ([...q.displayName].length>32 || [...q.bio].length>160 ||
+              /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/u.test(q.displayName) ||
+              /[\u0000\p{Cs}]/u.test(q.bio) || !validAvatar(data.avatar)) return reply(400);
+            q.avatar=data.avatar;
+          } else if (!clan && data?.op==='send') {
             if (typeof data.text!=='string' || !data.text.trim() || data.text.length>500) return reply(400);
             q.text=data.text.trim();
           } else if (['ban',clan?'remove':'reject'].includes(data?.op)) {
