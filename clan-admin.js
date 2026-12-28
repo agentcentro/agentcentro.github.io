@@ -24,9 +24,11 @@
       panel.replaceChildren();
       return;
     }
-    if (active === user.token) return;
-    const token = active = user.token;
-    let busy = false;
+    // Account already checks the session every 30 seconds and on window focus.
+    if (active?.token === user.token) return active.refresh();
+    const token = user.token;
+    const view = active = {token,refresh:()=>request('list',null,true)};
+    let pending, snapshot;
     const heading = element('header');
     const title = element('h2','Manage clan');
     title.id = 'clan-admin-title';
@@ -58,8 +60,8 @@
       return item;
     }
 
-    async function request(op,member) {
-      if (busy || active!==token) return;
+    async function request(op,member,background=false) {
+      if (active!==view || (pending && (background || !pending.background))) return;
       if (member) {
         const action = op==='ban' ? 'Ban' : 'Remove';
         const effect = op==='ban'
@@ -67,9 +69,13 @@
           : 'They will lose access to the clan and Door. They can reapply with a new ID.';
         if (!confirm(action+' @'+member.username+' ('+member.id+') from the clan?\n\n'+effect)) return;
       }
-      busy = true;
-      for (const action of panel.querySelectorAll('button')) action.disabled = true;
-      notice.textContent = member ? 'Updating clan…' : 'Loading players…';
+      // An explicit action takes priority over an older background response.
+      const task = pending = {background};
+      const current = () => active===view && pending===task;
+      if (!background) {
+        for (const action of panel.querySelectorAll('button')) action.disabled = true;
+        notice.textContent = member ? 'Updating clan…' : 'Loading players…';
+      }
       try {
         const response = await fetch(accountApi+'/clan',{
           method:'POST',
@@ -77,26 +83,40 @@
           body:JSON.stringify({op,target:member?.id}),
           signal:AbortSignal.timeout(12000)
         });
-        if (active!==token) return;
+        if (!current()) return;
         if (response.status===401 || response.status===403) {
           window.showClanAdmin(null);
           return;
         }
         if (!response.ok) throw Error();
         const {members} = await response.json();
-        if (active!==token) return;
+        if (!current()) return;
         const players = members.filter(player=>player.id!==owner);
-        list.replaceChildren(...players.map(row));
+        const next = JSON.stringify(players);
+        if (snapshot!==next) {
+          list.replaceChildren(...players.map(row));
+          snapshot = next;
+        }
         notice.textContent = member
           ? '@'+member.username+(op==='ban' ? ' was banned from the clan.' : ' was removed from the clan.')
           : '';
         if (!players.length) notice.textContent += ' No other players to manage.';
       } catch {
+        if (!current()) return;
+        if (background && snapshot) {
+          notice.textContent = 'Could not refresh. Showing the last known player list.';
+          return;
+        }
+        snapshot = undefined;
         list.replaceChildren();
         notice.textContent = member ? 'Could not confirm the change. Refresh to check the roster.' : 'Could not load players. Try refreshing.';
       } finally {
-        busy = false;
-        refresh.disabled = false;
+        if (current()) {
+          pending = null;
+          if (!background) {
+            for (const action of panel.querySelectorAll('button')) action.disabled = false;
+          }
+        }
       }
     }
 

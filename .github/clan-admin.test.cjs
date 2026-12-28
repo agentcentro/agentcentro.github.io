@@ -56,6 +56,44 @@ test('Only an owner session loads clan controls and the owner cannot be targeted
   assert.equal(panel.textContent,'');
 });
 
+test('Account refresh picks up approvals in the same session and preserves unchanged controls',async t=>{
+  const {w,panel} = browser(t);
+  await w.showClanAdmin(owner);
+  const button = panel.querySelector('[data-op=remove]');
+  button.focus();
+  await w.showClanAdmin(owner);
+  assert.equal(w.document.activeElement,button);
+  w.fetch = async ()=>new Response(null,{status:503});
+  await w.showClanAdmin(owner);
+  assert.equal(panel.querySelector('[data-op=remove]'),button);
+  assert.equal(button.disabled,false);
+  assert.match(panel.textContent,/last known/);
+  assert.equal(panel.querySelector('[data-status=Waiting]').textContent,'Waiting');
+  w.fetch = async ()=>Response.json({members:[approved,{...waiting,status:'Approved'}]});
+  await w.showClanAdmin(owner);
+  assert.equal(panel.querySelectorAll('[data-status=Approved]').length,2);
+  assert.equal(panel.querySelector('[data-status=Waiting]'),null);
+  assert.equal(panel.querySelector('[role=status]').textContent,'');
+  await panel.querySelector('header button').onclick();
+  assert.ok([...panel.querySelectorAll('button')].every(b=>!b.disabled));
+});
+
+test('A delayed automatic refresh cannot undo a newer removal in the owner panel',async t=>{
+  const {w,panel} = browser(t);
+  await w.showClanAdmin(owner);
+  let reply;
+  const request = w.fetch;
+  w.fetch = ()=>new Promise(resolve=>{ reply=resolve; });
+  const background = w.showClanAdmin(owner);
+  w.fetch = request;
+  w.confirm = ()=>true;
+  await panel.querySelector('[data-op=remove]').onclick();
+  reply(Response.json({members:[approved,waiting]}));
+  await background;
+  assert.equal(panel.querySelectorAll('li').length,1);
+  assert.equal(panel.querySelector('code').textContent,waiting.id);
+});
+
 test('Cancel keeps both applications and confirmed actions target the selected ID',async t=>{
   const {w,panel,calls} = browser(t);
   await w.showClanAdmin(owner);
