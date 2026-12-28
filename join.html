@@ -9,18 +9,18 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=pin">
-  <link rel="stylesheet" href="door.css?v=members1">
+  <link rel="stylesheet" href="style.css?v=door2">
+  <script>if (location.hash === '#door') location.replace('/door');</script>
   <script src="/clean-url.js" defer></script>
 </head>
 <body class="join-page">
   <header class="site-header">
     <div class="nav-inner">
       <a class="brand" href="/" aria-label="Prestige home"><img src="assets/prestige-hat.png" width="31" height="31" alt="">Prestige</a>
-      <button class="nav-location" id="enter-door" aria-haspopup="dialog">
+      <a class="nav-location" id="enter-door" href="/door">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21h20M5 21V3h14v18M5 3l10 3v15M12 13h.2"/></svg>
         Enter Door
-      </button>
+      </a>
     </div>
   </header>
   <main class="join-dialog" aria-labelledby="join-title">
@@ -153,31 +153,7 @@
       </div>
     </div>
   </main>
-  <dialog id="door" aria-labelledby="door-title">
-    <header>
-      <svg width="44" height="48" viewBox="0 0 44 48" aria-hidden="true">
-        <path fill="#ffa2fa" d="M8 35V4h27v31l9 10H0z"/>
-        <path fill="#130f15" d="M8 4l20 5v31L8 35zM5 38h35v2H5zM3 42h39v1H3z"/>
-        <circle cx="24" cy="24" r="1.6" fill="#ffa2fa"/>
-      </svg>
-      <div><h2 id="door-title">Door</h2><small>Prestige basement</small></div>
-      <button id="leave-door" aria-label="Close Door" autofocus>×</button>
-    </header>
-    <div id="door-feed" role="log" aria-label="Basement chat" tabindex="0"></div>
-    <footer>
-      <p id="door-note" role="status"></p>
-      <a id="door-login" href="/account" target="_blank" rel="noopener" hidden>Sign in to Prestige ↗</a>
-      <div id="door-controls" hidden>
-        <div id="door-user"></div>
-        <form id="door-compose">
-          <input aria-label="Message Door" placeholder="Message Door" maxlength="500" autocomplete="off" required>
-          <button aria-label="Send message"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 3l18 9-18 9 3-9zM6 12h15"/></svg></button>
-        </form>
-      </div>
-    </footer>
-  </dialog>
   <script src="accounts.js?v=clan1"></script>
-  <script src="door.js?v=clan1"></script>
   <script src="join.js?v=clan1"></script>
 </body>
 </html>

@@ -8,14 +8,14 @@ const player = {id:'ABCD-2345-EFGH-6789',username:'Player'};
 const connected = {...player,expires:Date.now()+86400000,token:'s'.repeat(43)};
 const tick = () => new Promise(resolve=>setImmediate(resolve));
 
-// Account and Join share the current login, but each loads its own scripts.
+// Account, Join and Door share the current login but load their own scripts.
 function browser(t, initial, {blocked=false}={}) {
   let saved = initial;
   let createdPassword;
   const calls = [];
   async function page(name,prepare,fragment='') {
     const dom = new JSDOM(fs.readFileSync(name+'.html','utf8'),{
-      url:'https://prestigeclan.com/'+name+(name==='join'?'#door':fragment),runScripts:'outside-only',
+      url:'https://prestigeclan.com/'+name+fragment,runScripts:'outside-only',
       pretendToBeVisual:true
     });
     const w = dom.window;
@@ -48,7 +48,7 @@ function browser(t, initial, {blocked=false}={}) {
           createdPassword=body.password;
           return Response.json({hasPassword:true});
         }
-        if (action==='door') return Response.json({...player,messages:[],status:'Approved'});
+        if (action==='door') return Response.json({...player,topic:JSON.parse(options.body).topic,messages:[],status:'Approved'});
       }
       return new Response(null,{status:401});
     };
@@ -61,16 +61,14 @@ function browser(t, initial, {blocked=false}={}) {
       return saved;
     };
     if (prepare) saved = await prepare(w);
-    if (name==='join' && fragment==='pending') {
+    if (name==='join') {
       w.localStorage.setItem('prestige.pending.v1',player.id);
       w.localStorage.setItem('prestige.sent.'+player.id,'yes');
       const fetch=w.fetch;
       w.fetch=(url,opts)=>url.includes('members.txt') ? Promise.resolve(new Response('')) : fetch(url,opts);
       run('join.js');
-    } else if (name==='join') {
-      find('#door').showModal = ()=>find('#door').open=true;
+    } else if (name==='door') {
       run('door.js');
-      assert.ok(find('#door').open);
     } else {
       run('clan-admin.js');
       run('account.js');
@@ -88,8 +86,8 @@ test('A saved Supabase login opens Account and Door without a second PIN',async 
   assert.equal(account('#login').hidden,true);
   assert.equal(account('#details').hidden,false);
   assert.equal(account('#account-door').hidden,false);
-  assert.equal(account('#account-door').getAttribute('href'),'/join#door');
-  const chat = await b.page('join');
+  assert.equal(account('#account-door').getAttribute('href'),'/door');
+  const chat = await b.page('door');
   assert.equal(chat('#door-controls').hidden,false);
   assert.equal(chat('#door-login').hidden,true);
   assert.equal(chat('#door-user strong').textContent,player.username);
@@ -101,7 +99,9 @@ test('A saved Supabase login opens Account and Door without a second PIN',async 
 
 test('A returning applicant can create a password without a PIN or private link and use it after sign-out',async t=>{
   const b=browser(t,connected);
-  const join=await b.page('join',null,'pending');
+  const join=await b.page('join');
+  assert.ok(join('a[href="/door"]'));
+  assert.equal(join('dialog#door'),null);
   assert.equal(join('#join-finished').hidden,false);
   assert.equal(join('#setup-password').hidden,false);
   const setupLink=join('#setup-password');
@@ -122,7 +122,7 @@ test('A returning applicant can create a password without a PIN or private link 
   assert.equal(account('#create-password').hidden,true);
   assert.equal(account('#new-password').value,'');
   assert.ok(!JSON.stringify(b.current()).includes(pw));
-  assert.equal((await b.page('join',null,'pending'))('#setup-password').hidden,true);
+  assert.equal((await b.page('join'))('#setup-password').hidden,true);
   assert.ok(!b.calls.includes('login') && !b.calls.includes('redeem'));
   const next=await b.page('account',async()=>undefined);
   assert.equal(next('#create-password').hidden,true);
@@ -132,7 +132,7 @@ test('A returning applicant can create a password without a PIN or private link 
   assert.equal(next('#details').hidden,false);
   assert.equal(next('#create-password').hidden,true);
   assert.equal(next('#member-password').value,'');
-  assert.equal((await b.page('join'))('#door-controls').hidden,false);
+  assert.equal((await b.page('door'))('#door-controls').hidden,false);
 });
 
 test('An old receipt links with a verified PIN and keeps the application key',async t=>{
@@ -144,7 +144,7 @@ test('An old receipt links with a verified PIN and keeps the application key',as
   const original = b.current();
   assert.equal(account('#details').hidden,false);
   assert.equal(account('#login').hidden,true);
-  const unlinked=await b.page('join');
+  const unlinked=await b.page('door');
   assert.equal(unlinked('#door-controls').hidden,true);
   assert.equal(unlinked('#door-login').hidden,false);
   assert.deepEqual(b.calls,[]);
@@ -166,7 +166,7 @@ test('An old receipt links with a verified PIN and keeps the application key',as
   assert.equal(b.current().key,original.key);
   assert.equal(account('#login').hidden,true);
   assert.equal(account('#account-door').hidden,false);
-  const chat = await b.page('join');
+  const chat = await b.page('door');
   assert.equal(chat('#door-controls').hidden,false);
   assert.equal(b.calls.filter(action=>action==='login').length,2);
 });
@@ -185,7 +185,7 @@ test('Opening a private link signs in automatically, shows the new PIN once and 
   assert.equal(account('#generated-pin').textContent,'');
   const again=await b.page('account');
   assert.equal(again('#new-pin').hidden,true);
-  const chat=await b.page('join');
+  const chat=await b.page('door');
   assert.equal(chat('#door-controls').hidden,false);
   assert.ok(!b.calls.includes('login'));
 });
@@ -204,7 +204,7 @@ test('No stored login leaves Account and Door signed out',async t=>{
   const account = await b.page('account');
   assert.equal(account('#details').hidden,true);
   assert.equal(account('#login').hidden,false);
-  const chat = await b.page('join');
+  const chat = await b.page('door');
   assert.equal(chat('#door-login').hidden,false);
   assert.equal(chat('#door-controls').hidden,true);
   assert.equal(chat('#door-feed').textContent,'');
@@ -222,7 +222,7 @@ for (const [reason,credentials] of [
     const account = await b.page('account');
     assert.equal(account('#details').hidden,true);
     assert.equal(account('#login').hidden,false);
-    const chat = await b.page('join');
+    const chat = await b.page('door');
     assert.equal(chat('#door-controls').hidden,true);
     assert.equal(chat('#door-login').hidden,false);
     assert.equal(chat('#door-feed').textContent,'');
@@ -234,7 +234,7 @@ for (const [reason,credentials] of [
 test('A 403 blocks access on every visit without falling back to another identity',async t=>{
   const b=browser(t,connected,{blocked:true});
   for (let i=0;i<2;i++) {
-    const chat=await b.page('join');
+    const chat=await b.page('door');
     assert.equal(chat('#door-controls').hidden,true);
     assert.equal(chat('#door-feed').textContent,'');
     assert.match(chat('#door-note').textContent,/access|block|ban/i);

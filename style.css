@@ -227,6 +227,8 @@ html:has(.join-page), .join-page { background: #000; }
 .join-page .brand { color: white; font-size: 17px; gap: 10px; }
 .join-page .brand img { width: 26px; height: 26px; filter: none; }
 .nav-location { display: flex; align-items: center; gap: 7px; color: var(--pink); font-size: 14px; font-weight: 600; }
+#enter-door { padding: 8px 12px; background: #ffa2fa0d; border: 1px solid #ffa2fa40; border-radius: 10px; white-space: nowrap; }
+#enter-door:hover { background: #ffa2fa24; }
 .nav-location svg, .robot-check svg {
   width: 18px;
   fill: none;

@@ -48,6 +48,10 @@ export function accountHandler(secret,rpc,roster) {
           let data;
           try { data=await req.json(); } catch { return reply(400); }
           const clan = action==='clan';
+          if (!clan) {
+            q.topic=data?.topic===undefined ? 'general' : data.topic;
+            if (!['general','meeting-corridor'].includes(q.topic)) return reply(400);
+          }
           if (!clan && data?.op==='send') {
             if (typeof data.text!=='string' || !data.text.trim() || data.text.length>500) return reply(400);
             q.text=data.text.trim();

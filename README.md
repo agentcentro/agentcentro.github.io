@@ -105,11 +105,21 @@ The public `POST /decisions` route returns only ID and decision. The owner
 list and changes use `POST /clan` with the signed-in session. Keep the
 Supabase URL in `.github/approve.cjs` in sync with `accounts.js`.
 
-### Door on Join Clan
+### Door chat
 
-Door requires a signed-in Prestige account. Waiting and approved players
-enter with their existing session. New applicants sign in automatically.
-Guests cannot enter. After retiring the guest endpoint, apply
+Open `/door` from Join Clan or Account. Old `/join#door` links redirect
+to the full page. New applicants sign in automatically. Guests cannot enter.
+
+- **@general** includes the original chat. Waiting and approved players can use it.
+- **@Meeting-corridor** is restricted to approved members. Supabase checks
+  the signed-in ID and username against the server's roster on every request.
+
+Apply `202612280002_door_topics.sql` after the clan migration. Deploy the accounts
+function before publishing the new page. Door requests use `topic` values
+`general` and `meeting-corridor`. Older clients that omit the topic receive
+general only. Unsent drafts stay in memory separately for each topic.
+
+After retiring the guest endpoint, apply
 `supabase/migrations/202612270004_retire_guests.sql` to block the IDs
 previously issued by that endpoint, including existing sessions and PINs.
 
@@ -124,11 +134,13 @@ The moderator needs a real Prestige PIN account with ID
 `3EPE-A88B-HUHY-2JP2`. A roster entry or browser-only receipt cannot sign in
 to Door. The function reads members.txt, decisions.txt and unauthID.html
 from main and caches them for 30 seconds. Waiting and approved players
-can chat. Door displays the latest 60 visible posts and refreshes every
-3.5 seconds while open. Older posts remain stored in Supabase.
+can chat in general. Search covers the latest 60 visible posts in the
+selected topic. Door refreshes every 3.5 seconds while visible. Older
+posts remain stored in Supabase.
 
-Reject and Ban on a message both block that ID across sessions and hide
-its posts. A ban cannot be downgraded by rejecting the same account.
+On a message, the owner's **•••** menu contains Reject and Ban. Both block
+that ID across sessions and hide its posts in both topics. A ban cannot
+be downgraded by rejecting the same account.
 Neither action changes the clan application. Blocks apply to IDs and cannot
 prevent someone from registering another applicant account.
 Only a database administrator can remove a block in prestige_account.door_blocks.

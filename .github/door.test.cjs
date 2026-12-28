@@ -97,6 +97,76 @@ test('Door verifies sessions, tags and exclusive moderation', async t=>{
   assert.equal((await call(admin.token,read)).status,401);
 });
 
+test('Door isolates Meeting-corridor from general and verifies approval for every operation',async t=>{
+  const {db,roster,call,join}=await setup(t);
+  const admin=await join('Centroscape');
+  const waiting=await join('Player');
+  const member=await join('Player'); // Same username, independent applications.
+  const history=await call(waiting.token,{op:'send',text:'Before topics'});
+  assert.equal(history.status,200);
+  await db.exec('reset role');
+  await db.query('insert into prestige_account.accounts(id,username,verifier) values($1,$2,$3)',[owner,'Centroscape','test']);
+  await db.query('update prestige_account.sessions set id=$1 where id=$2',[owner,admin.id]);
+  for (const name of ['202612270004_retire_guests','202612270005_passwords','202612280001_clan','202612280002_door_topics']) {
+    await db.exec(fs.readFileSync('supabase/migrations/'+name+'.sql','utf8'));
+  }
+  for (const role of ['anon','authenticated']) {
+    await db.exec('set role '+role);
+    await assert.rejects(db.query("select public.prestige_door('{}')"),/permission denied/);
+    await assert.rejects(db.query('select * from prestige_account.door_messages'),/permission denied/);
+  }
+  await db.exec('set role service_role');
+  const meeting={op:'read',topic:'meeting-corridor'};
+  const general={op:'read',topic:'general'};
+  const send={...meeting,op:'send',text:'Private'};
+  async function checkMessages(player,body,expected) {
+    const result=await call(player.token,body);
+    assert.equal(result.status,200);
+    const data=await result.json();
+    assert.equal(data.topic,body.topic || 'general');
+    assert.deepEqual(data.messages.map(m=>m.text),expected);
+    return data;
+  }
+  async function locked(player,body) {
+    const result=await call(player.token,body);
+    assert.equal(result.status,403);
+    assert.deepEqual(await result.json(),{code:'approval_required'});
+  }
+  assert.equal((await call('',meeting)).status,401);
+  for (const topic of [null,'','meeting','GENERAL',1,['general'],{}]) {
+    assert.equal((await call(admin.token,{...send,topic})).status,400);
+  }
+  await checkMessages(waiting,{op:'read'},['Before topics']);
+  await checkMessages(admin,meeting,[]);
+  roster[member.id]='DifferentPlayer';
+  await locked(member,meeting);
+  roster[member.id]='PLAYER';
+  await checkMessages(member,send,['Private']);
+  assert.equal((await call(member.token,{...send,topic:'general'})).status,429);
+  await checkMessages(waiting,general,['Before topics']);
+  await checkMessages(member,{op:'read'},['Before topics']);
+  const ban={...meeting,op:'ban',target:member.id};
+  for (const action of [meeting,send,ban,{...ban,op:'reject'}]) {
+    await locked(waiting,{...action,id:owner,status:'Approved',moderator:true,roster:{[waiting.id]:'Player'}});
+  }
+  assert.equal((await call(member.token,{...ban,target:waiting.id})).status,403);
+  const view=await checkMessages(admin,meeting,['Private']);
+  assert.equal(view.messages[0].id,member.id);
+
+  delete roster[member.id];
+  await locked(member,meeting);
+  await locked(member,send);
+  roster[member.id]=member.username;
+  await checkMessages(member,meeting,['Private']);
+  await checkMessages(admin,ban,[]);
+  for (const action of [meeting,general,send]) {
+    const result=await call(member.token,action);
+    assert.equal(result.status,403);
+    assert.equal(await result.json(),null);
+  }
+  await checkMessages(admin,general,['Before topics']);
+});
+
 test('A private invite signs in only its assigned account and issues a usable PIN once',async t=>{
   const {db,call,join}=await setup(t);
   for (const role of ['anon','authenticated']) {
