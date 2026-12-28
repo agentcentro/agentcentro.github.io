@@ -20,6 +20,9 @@ async function openDoor(t,status) {
   const messages={[general]:[],[meeting]:[]};
   const requests=[];
   let seq=0;
+  function speak(topic,username,status,text) {
+    messages[topic].push({username,status,text,seq:++seq,sent:new Date().toISOString()});
+  }
   w.session=async()=>server.status ? user : undefined;
   w.accountApi='/api/accounts';
   w.accountHeaders=token=>({'X-Account-Session':token});
@@ -35,7 +38,7 @@ async function openDoor(t,status) {
     }
     assert.ok([general,meeting].includes(topic));
     const player={username:user.username,status:server.status};
-    if(op==='send') messages[topic].push({...player,text,seq:++seq,sent:new Date().toISOString()});
+    if(op==='send') speak(topic,player.username,player.status,text);
     return Response.json({...player,topic,messages:messages[topic]});
   };
   function type(text) {
@@ -57,8 +60,48 @@ async function openDoor(t,status) {
   }
   w.eval(fs.readFileSync('door.js','utf8'));
   await tick();
-  return {w,find,button,input,server,requests,type,post,select,refresh};
+  return {w,find,button,input,server,requests,type,post,select,refresh,speak};
 }
+
+test('The participant panel toggles locally without opening another chat',async t=>{
+  const {find,requests}=await openDoor(t,'Approved');
+  const toggle=find('#participants-toggle');
+  const panel=find('#participants-panel');
+  const hidden=panel.hidden;
+  for (const expected of [!hidden,hidden]) {
+    toggle.click();
+    assert.equal(panel.hidden,expected);
+    assert.equal(toggle.getAttribute('aria-expanded'),String(!expected));
+  }
+  assert.deepEqual(requests,[{op:'read',topic:general}]);
+});
+
+test('Participant names are read-only, deduplicated within a topic and cleared on loss of access',async t=>{
+  const {find,speak,select,refresh,server}=await openDoor(t,'Approved');
+  const list=find('#participants-list');
+  assert.match(list.textContent,/Player/);
+  speak(general,'Player','Approved','Welcome');
+  speak(general,'LobbyFan','Waiting','Hello');
+  speak(general,'LobbyFan','Waiting','Again');
+  speak(general,'Twin','Approved','Ready');
+  speak(general,'Twin','Waiting','Here');
+  speak(meeting,'TeamRep','Approved','Meeting notes');
+  await refresh();
+  assert.equal(list.textContent.match(/Player/g)?.length,1);
+  assert.equal(list.textContent.match(/LobbyFan/g)?.length,1);
+  assert.equal(list.textContent.match(/Twin/g)?.length,2);
+  assert.doesNotMatch(list.textContent,/TeamRep/);
+  assert.equal(list.querySelector('a,button,[role="button"],[role="link"]'),null);
+  await select(meeting);
+  assert.match(list.textContent,/TeamRep/);
+  assert.doesNotMatch(list.textContent,/LobbyFan|Twin/);
+  server.status='Waiting';
+  await refresh();
+  assert.doesNotMatch(list.textContent,/TeamRep/);
+  server.blocked=true;
+  await refresh();
+  assert.equal(list.textContent.trim(),'');
+});
 
 test('Door requires a session, lets waiting players send plain text only in general and clears on ban',async t=>{
   const {find,button,server,requests,post,select,refresh}=await openDoor(t);

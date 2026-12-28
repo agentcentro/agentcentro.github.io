@@ -13,6 +13,14 @@
   const picker = find('#emoji-list');
   const general = find('[data-topic="general"]');
   const meeting = find('[data-topic="meeting-corridor"]');
+  const sidebar = find('#sidebar');
+  const participants = find('#participants-panel');
+  const peopleButton = find('#participants-toggle');
+  const channelsButton = find('#channels-toggle');
+  const mobile = window.matchMedia?.('(max-width: 760px)');
+  const overlay = window.matchMedia?.('(max-width: 1010px)');
+  let showPeople = !overlay?.matches;
+  let showNav = false;
   const drafts = new Map();
   const owner = '3EPE-A88B-HUHY-2JP2';
   const clock = new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit'});
@@ -30,6 +38,40 @@
   function connection(state) {
     find('#connection').textContent = state;
     find('#connection').dataset.live = String(state==='Connected');
+  }
+
+  // Narrow screens use one drawer at a time. Desktop panels stay beside chat.
+  function panels() {
+    const navOpen = mobile?.matches && showNav;
+    const listOpen = showPeople && !!player && !navOpen;
+    const listDrawer = overlay?.matches && listOpen;
+    sidebar.hidden = Boolean(mobile?.matches && !navOpen);
+    participants.hidden = !listOpen;
+    peopleButton.disabled = !player;
+    peopleButton.setAttribute('aria-expanded',String(listOpen));
+    find('#sidebar-toggle').setAttribute('aria-expanded',String(!!navOpen));
+    find('#shade').hidden = !navOpen && !listDrawer;
+    sidebar.inert = !!listDrawer;
+    find('#door header').inert = find('.chat').inert = !!(listDrawer || navOpen);
+  }
+
+  function closeDrawer() {
+    const nav = showNav;
+    showNav = false;
+    if (overlay?.matches) showPeople = false;
+    panels();
+    (nav ? find('#sidebar-toggle') : peopleButton).focus();
+  }
+
+  function setChannels(open) {
+    find('#topics').hidden = !open;
+    channelsButton.setAttribute('aria-expanded',String(open));
+  }
+
+  function resizePanels() {
+    showNav = false;
+    showPeople = !overlay?.matches;
+    panels();
   }
 
   function empty(title,description='',login=false) {
@@ -55,6 +97,7 @@
 
   function setSearch(open) {
     find('#search-box').hidden = !open;
+    searchButton.hidden = open;
     searchButton.setAttribute('aria-expanded',String(open));
     if (open) search.focus();
     else {
@@ -88,6 +131,8 @@
     setSearch(false);
     setPicker(false);
     feed.replaceChildren();
+    find('#participants-list').replaceChildren();
+    panels();
     controls.hidden = find('#latest').hidden = true;
     note.textContent = '';
     empty('Opening '+label+'…');
@@ -98,6 +143,7 @@
     clearTimeout(timer);
     request?.abort();
     request = token = player = null;
+    if (overlay?.matches) showPeople = false;
     drafts.clear();
     profile.replaceChildren();
     profile.hidden = true;
@@ -106,6 +152,7 @@
   }
 
   function changeTopic(next) {
+    if (showNav) closeDrawer();
     if (next===topic || !player || (request && !request.poll)) return;
     if (next==='meeting-corridor' && player.status!=='Approved') return;
     if (!controls.hidden) drafts.set(topic,input.value);
@@ -115,19 +162,56 @@
     update();
   }
 
+  function hue(name) {
+    let hash = 0;
+    for (const char of name.toLowerCase()) hash = (hash*31 + char.charCodeAt(0)) % 997;
+    const colors = [219,303,249,187,231,318,280,266,199,330,244];
+    return colors[hash%colors.length];
+  }
+
   function avatar(name) {
-    const icon = element('b',name.charAt(0).toUpperCase(),'avatar');
+    const icon = element('b',null,'avatar');
     icon.setAttribute('aria-hidden','true');
-    let color = 0;
-    for (const char of name) color = (color*31 + char.charCodeAt(0)) % 360;
-    icon.style.setProperty('--hue',color);
+    icon.style.setProperty('--hue',hue(name));
+    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    const mark = document.createElementNS(svg.namespaceURI,'use');
+    mark.setAttribute('href','#ghost');
+    svg.append(mark);
+    icon.append(svg);
     return icon;
   }
 
   function identity(user) {
     const row = element('div',null,'identity');
+    row.style.setProperty('--hue',hue(user.username));
     row.append(element('strong',user.username),element('span',user.status,'badge '+user.status));
     return row;
+  }
+
+  function renderParticipants() {
+    // This is a list of speakers, not a presence service. No private contacts.
+    const list = find('#participants-list');
+    const speakers = new Map();
+    for (const user of [player,...historyData.messages]) {
+      const key = user.status+'/'+user.username.toLowerCase();
+      if (!speakers.has(key)) speakers.set(key,user);
+    }
+    list.replaceChildren();
+    for (const status of ['Approved','Waiting']) {
+      const group = [...speakers.values()].filter(user=>user.status===status);
+      if (!group.length) continue;
+      list.append(element('h3',status+' — '+group.length));
+      const names = element('ul');
+      for (const user of group.sort((a,b)=>a.username.localeCompare(b.username))) {
+        const item = element('li');
+        item.title = user.username;
+        item.style.setProperty('--hue',hue(user.username));
+        item.append(avatar(user.username),element('strong',user.username));
+        if (user===player) item.append(element('small','You'));
+        names.append(item);
+      }
+      list.append(names);
+    }
   }
 
   function post(message) {
@@ -175,6 +259,9 @@
     const messages = historyData.messages.filter(message=>
       !query || message.text.toLowerCase().includes(query) || message.username.toLowerCase().includes(query));
     const content = document.createDocumentFragment();
+    if (!query && messages.length && messages.length<60) {
+      content.append(element('h2','Welcome to '+find('#door-title').textContent+'!','welcome'));
+    }
     let day;
     for (const message of messages) {
       const date = calendar.format(new Date(message.sent));
@@ -209,12 +296,14 @@
       input.value = drafts.get(topic) || '';
       updateInput();
     }
-    const next = JSON.stringify([data.moderator,data.messages]);
+    const next = JSON.stringify([player,data.moderator,data.messages]);
     const follow = sent || !historyData || nearBottom();
     historyData = data;
     if (sent) setSearch(false);
     if (next!==snapshot) {
       snapshot = next;
+      renderParticipants();
+      panels();
       renderFeed(follow);
     }
   }
@@ -298,6 +387,26 @@
     }
   }
 
+  channelsButton.onclick = () => setChannels(find('#topics').hidden);
+  find('#current-server').onclick = () => {
+    setChannels(true);
+    find('[data-topic][aria-current="true"]').focus();
+  };
+  find('#sidebar-toggle').onclick = () => {
+    showNav = true;
+    panels();
+    find('#close-sidebar').focus();
+  };
+  peopleButton.onclick = () => {
+    const follow = nearBottom();
+    showPeople = participants.hidden;
+    panels();
+    if (overlay?.matches && showPeople) find('#close-participants').focus();
+    if (follow) jump();
+  };
+  find('#close-participants').onclick = find('#close-sidebar').onclick = find('#shade').onclick = closeDrawer;
+  for (const media of [mobile,overlay]) media?.addEventListener('change',resizePanels);
+  panels();
   general.onclick = () => changeTopic('general');
   meeting.onclick = () => changeTopic('meeting-corridor');
   find('#latest').onclick = jump;
@@ -326,7 +435,8 @@
   });
   document.addEventListener('keydown',event=>{
     if (event.key!=='Escape') return;
-    if (!picker.hidden) setPicker(false);
+    if (!find('#shade').hidden) closeDrawer();
+    else if (!picker.hidden) setPicker(false);
     else if (!find('#search-box').hidden) setSearch(false);
     for (const menu of feed.querySelectorAll('details[open]')) menu.open = false;
   });
