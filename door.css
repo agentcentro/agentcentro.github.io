@@ -230,17 +230,34 @@ article.continued summary { height: 24px; }
   font-size: 9px; font-weight: 700; letter-spacing: .5px; line-height: 1.4; text-transform: uppercase;
 }
 .badge.Approved { color: #d6bdff; background: #b48aff26; }
+.badge.Owner {
+  display: inline-flex; align-items: center; gap: 4px; flex: none;
+  padding: 2px 6px 2px 4px; border-radius: 5px; background: #37373f;
+  color: #ff858e; font-size: 11px; font-weight: 750; letter-spacing: .15px; text-transform: none;
+}
+.badge.Owner svg { color: #ff5664; width: 14px; height: 14px; }
+#participants-list li:has(.badge.Owner) {
+  display: grid; grid-template-columns: auto minmax(0,1fr) auto;
+  row-gap: 3px; justify-items: start;
+}
+#participants-list li:has(.badge.Owner) .avatar { grid-row: 1 / 3; }
+#participants-list li:has(.badge.Owner) strong { max-width: 100%; }
+#participants-list .badge.Owner { grid-column: 2; grid-row: 2; }
+#mute-notice { padding: 12px; border-radius: 10px; background: #ffffff0d; color: #ddd5ef; }
+.unmute { margin-left: auto; color: var(--accent); font-size: 12px; font-weight: 700; }
+.unmute:hover { text-decoration: underline; }
 time { font-size: 11px; color: var(--muted); }
 article p { margin-top: 3px; white-space: pre-wrap; color: #eeeaf8; line-height: 1.5; font-size: 16px; }
 details { position: relative; }
 summary { height: 30px; list-style: none; color: #b4a7ce; font-size: 12px; letter-spacing: 2px; }
 summary::-webkit-details-marker { display: none; }
 details div {
-  position: absolute; top: 0; right: 100%; z-index: 1; display: flex; padding: 4px;
+  position: absolute; top: 0; right: 100%; z-index: 3; display: grid; width: 164px;
+  padding: 5px; overflow-y: auto;
   background: var(--panel); border: 1px solid #ffffff22; border-radius: 10px; box-shadow: 0 4px 12px #0006;
 }
-details button { padding: 6px 12px; border-radius: 7px; color: var(--accent); font-size: 14px; font-weight: 700; }
-details button:last-child { color: #ffa3c2; }
+details button { padding: 8px 10px; border-radius: 7px; color: var(--accent); font-size: 14px; font-weight: 600; text-align: left; }
+details button.danger { color: #ff939d; }
 details button:hover { background: #ffffff10; }
 
 #empty {

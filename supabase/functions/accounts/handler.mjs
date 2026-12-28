@@ -155,7 +155,10 @@ export function accountHandler(secret,rpc,roster) {
               q.image=data.image;
             } else if (!data.text.trim()) return reply(400);
             q.text=data.text.trim() || '[Image]';
-          } else if (['ban',clan?'remove':'reject'].includes(data?.op)) {
+          } else if (!clan && ['delete','delete_image'].includes(data?.op)) {
+            if (!Number.isSafeInteger(data.seq) || data.seq<1) return reply(400);
+            q.seq=data.seq;
+          } else if ((clan ? ['ban','remove'] : ['ban','reject','mute','unmute']).includes(data?.op)) {
             if (typeof data.target!=='string' || !/^(?:[A-Z0-9]{4}-){3}[A-Z0-9]{4}$/.test(data.target)) return reply(400);
             q.target=data.target;
           } else if (data?.op!==(clan?'list':'read')) return reply(400);

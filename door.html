@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="door.css?v=images1">
+  <link rel="stylesheet" href="door.css?v=owner1">
   <link rel="stylesheet" href="door-links.css?v=chat4">
   <link rel="stylesheet" href="door-gifs.css?v=chat4">
   <link rel="stylesheet" href="door-profile.css?v=chat4">
@@ -18,11 +18,15 @@
   <script src="accounts.js?v=clan1" defer></script>
   <script src="door-links.js?v=chat4" defer></script>
   <script src="door-gifs.js?v=chat4" defer></script>
-  <script src="door-profile.js?v=chat4" defer></script>
-  <script src="door.js?v=images3" defer></script>
+  <script src="door-profile.js?v=owner1" defer></script>
+  <script src="door.js?v=owner1" defer></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="owner-sword" viewBox="0 0 24 24">
+      <path fill="currentColor" stroke="none" d="M22 2l-1 6L10 17l-3-3L16 3z"/>
+      <path stroke-width="2.8" d="M5 12l7 7m-4-3-5 5m-1-1 2 2"/>
+    </symbol>
     <symbol id="door-icon" viewBox="0 0 44 48" stroke="none">
       <path fill="currentColor" d="M8 35V4h27v31l9 10H0z"/>
       <path fill="#532b9a" d="M8 4l20 5v31L8 35zM5 38h35v2H5zM3 42h39v1H3z"/>
@@ -119,6 +123,7 @@
       </div>
       <footer>
         <p id="door-note" role="status"></p>
+        <p id="mute-notice" role="status" hidden>You’re muted in Door. You can still read messages.</p>
         <div id="door-controls" hidden>
           <small id="repeat-notice" hidden></small>
           <div id="emoji-list" role="group" aria-label="Add an emoji" hidden></div>

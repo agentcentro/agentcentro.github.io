@@ -238,6 +238,7 @@
     panels();
     controls.hidden = find('#latest').hidden = true;
     note.textContent = '';
+    find('#mute-notice').hidden = true;
     empty('Opening '+label+'…');
     setAccess();
   }
@@ -293,6 +294,17 @@
     return icon;
   }
 
+  function ownerBadge() {
+    const badge = element('span','Owner','badge Owner');
+    const sword = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    const icon = document.createElementNS(sword.namespaceURI,'use');
+    icon.setAttribute('href','#owner-sword');
+    sword.setAttribute('aria-hidden','true');
+    sword.append(icon);
+    badge.prepend(sword);
+    return badge;
+  }
+
   function identity(user,inChat=false) {
     const row = element('div',null,'identity');
     row.style.setProperty('--hue',hue(user.username));
@@ -308,7 +320,7 @@
     }
     row.append(title);
     if (inChat && name!==user.username) row.append(element('small','@'+user.username,'handle'));
-    row.append(element('span',user.status,'badge '+user.status));
+    row.append(user.isOwner ? ownerBadge() : element('span',user.status,'badge '+user.status));
     return row;
   }
 
@@ -332,10 +344,25 @@
         item.title = '@'+user.username;
         item.style.setProperty('--hue',hue(user.username));
         item.append(avatar(user.username,custom?.avatar),element('strong',custom?.displayName || user.username));
+        if (user.isOwner) item.append(ownerBadge());
         if (user===player) item.append(element('small','You'));
         names.append(item);
       }
       list.append(names);
+    }
+    if (historyData.moderator && historyData.mutedPlayers?.length) {
+      list.append(element('h3','Muted in Door — '+historyData.mutedPlayers.length));
+      const mutedList = element('ul');
+      for (const user of historyData.mutedPlayers) {
+        const item = element('li');
+        const button = element('button','Unmute','unmute');
+        button.setAttribute('aria-label','Unmute @'+user.username);
+        button.onclick = () => update({op:'unmute',target:user.id});
+        item.title = '@'+user.username+' · '+user.id;
+        item.append(element('strong','@'+user.username),button);
+        mutedList.append(item);
+      }
+      list.append(mutedList);
     }
   }
 
@@ -371,21 +398,45 @@
       body.append(button);
     }
     article.append(body);
-    if (historyData.moderator && message.id && message.id!==owner) {
+    if (historyData.moderator && message.id) {
       const options = element('details');
       const toggle = element('summary','•••');
       toggle.setAttribute('aria-label','Moderate '+message.username);
       const menu = element('div');
-      for (const label of ['Reject','Ban']) {
-        const button = element('button',label);
+      function action(label,payload,question,danger=false) {
+        const button = element('button',label,danger ? 'danger' : '');
         button.onclick = () => {
           options.open = false;
-          if (confirm(label+' @'+message.username+' ('+message.id+')? This blocks Door and hides their messages in both topics.')) {
-            update({op:label.toLowerCase(),target:message.id});
-          }
+          if (!question || confirm(question)) update(payload);
         };
         menu.append(button);
       }
+      const who = '@'+message.username;
+      const target = message.id;
+      if (target!==owner) {
+        const muted = historyData.mutedPlayers?.some(user=>user.id===target);
+        action(muted?'Unmute':'Mute',{op:muted?'unmute':'mute',target},
+          muted ? '' : 'Mute '+who+' in both rooms until you unmute them?');
+      }
+      if (message.hasImage && message.text!=='[Image]') {
+        action('Remove image',{op:'delete_image',seq:message.seq},
+          'Permanently remove the image from '+who+'’s post and keep the caption?',true);
+      }
+      action(message.hasImage && message.text==='[Image]' ? 'Delete image' : 'Delete message',{op:'delete',seq:message.seq},
+        'Permanently delete this message from '+who+(message.hasImage?' and its image':'')+' for everyone?',true);
+      if (target!==owner) {
+        for (const label of ['Reject','Ban']) {
+          action(label,{op:label.toLowerCase(),target},
+            label+' '+who+' ('+target+')? This blocks Door and hides their messages in both topics.',true);
+        }
+      }
+      options.ontoggle = () => {
+        if (!options.open) return;
+        const bounds = feed.getBoundingClientRect();
+        const origin = options.getBoundingClientRect().top;
+        menu.style.maxHeight = Math.max(60,bounds.height-12)+'px';
+        menu.style.top = Math.max(bounds.top+6-origin,Math.min(0,bounds.bottom-6-origin-menu.offsetHeight))+'px';
+      };
       options.append(toggle,menu);
       article.append(options);
     }
@@ -449,22 +500,29 @@
     for (const [id,values] of Object.entries(data.profiles || {})) {
       if (visible.has(id)) profiles.set(id,values);
     }
-    if (player?.username!==data.username || player.status!==data.status || player.profileId!==data.profileId || !historyData) {
+    if (player?.isOwner!==data.isOwner || player?.username!==data.username || player.status!==data.status || player.profileId!==data.profileId || !historyData) {
       profile.replaceChildren(avatar(data.username,profiles.get(data.profileId)?.avatar),identity(data));
       profile.title = '@'+data.username+' · Edit Door profile';
       profile.hidden = false;
     }
-    player = {username:data.username,status:data.status,profileId:data.profileId,speaker:data.speaker};
+    player = {isOwner:data.isOwner,muted:data.muted,username:data.username,status:data.status,profileId:data.profileId,speaker:data.speaker};
     if (player.status!=='Approved') {
       drafts.delete('meeting-corridor');
       attachments.delete('meeting-corridor');
     }
-    if (controls.hidden) {
+    if (controls.hidden && !data.muted) {
       controls.hidden = false;
       input.value = drafts.get(topic) || '';
       updateInput();
     }
-    const next = JSON.stringify([player,data.moderator,data.messages]);
+    if (data.muted && !controls.hidden) {
+      drafts.set(topic,input.value);
+      gifs.close();
+      setPicker(false);
+      controls.hidden = true;
+    }
+    find('#mute-notice').hidden = !data.muted;
+    const next = JSON.stringify([player,data.moderator,data.mutedPlayers,data.messages]);
     const follow = sent || !historyData || nearBottom();
     historyData = data;
     if (sent) setSearch(false);
@@ -527,6 +585,15 @@
           empty('Door is closed');
           note.textContent = 'This account cannot access Door.';
         }
+        return;
+      }
+      if (response.status===409 && payload.op==='send') {
+        request = null;
+        showAttachment();
+        return update();
+      }
+      if (response.status===404 && ['delete','delete_image','mute','unmute'].includes(payload.op)) {
+        note.textContent = 'That post or player is no longer available.';
         return;
       }
       if (payload.image && !response.ok && response.status!==429) {

@@ -372,3 +372,71 @@ test('Images require valid files and room access without using daily review slot
   assert.equal((await db.query('select count(*)::int as n from prestige_account.door_images')).rows[0].n,52);
   assert.equal((await db.query('select count(*)::int as n from prestige_account.door_checks')).rows[0].n,0);
 });
+
+test('Only owner can mute across rooms, remove a photo, and delete messages',async t=>{
+  const {db,roster,call,join}=await setup(t);
+  await db.exec('reset role');
+  for (const file of fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql') && f>'202612270003_invites.sql').sort())
+    await db.exec(fs.readFileSync('supabase/migrations/'+file,'utf8'));
+  await db.exec('set role service_role');
+  const admin=await join('Centroscape'),other=await join('Centroscape');
+  roster[other.id]=other.username;
+  await db.exec('reset role');
+  await db.query("insert into prestige_account.accounts(id,username,verifier) values($1,'Centroscape','test')",[owner]);
+  await db.query('update prestige_account.sessions set id=$1 where id=$2',[owner,admin.id]);
+  await db.exec('set role service_role');
+  const act=(user,body)=>call(user.token,body);
+  const ok=async (user,body)=>{
+    const response=await act(user,body);
+    assert.equal(response.status,200);
+    return response.json();
+  };
+  const read={op:'read'};
+  const self=await ok(admin,{op:'send',text:'welcome'});
+  assert.equal(self.isOwner,true);
+  assert.equal(self.status,'Approved');
+  const result=await ok(other,{op:'send',text:'caption',isOwner:true,id:owner});
+  assert.equal(result.isOwner,false);
+  assert.equal(result.messages[0].isOwner,true);
+  assert.equal(result.messages[1].isOwner,false);
+  const seq=result.messages[1].seq;
+  const target=other.id;
+  await db.exec('reset role');
+  await db.query("insert into prestige_account.door_images values($1,'data:image/jpeg;base64,fixture')",[seq]);
+  await db.exec('set role service_role');
+  for (const op of ['mute','unmute','delete','delete_image'])
+    assert.equal((await act(other,{op,seq,target,id:owner,moderator:true})).status,403);
+  assert.equal((await act(admin,{op:'mute',target:owner})).status,403);
+  assert.equal((await act(admin,{op:'delete',seq,topic:'meeting-corridor'})).status,404);
+  assert.equal((await act(admin,{op:'delete',seq:-1})).status,400);
+  const muted=await ok(admin,{op:'mute',target});
+  assert.equal(muted.mutedPlayers[0].id,target);
+  const reader=await ok(other,read);
+  assert.equal(reader.muted,true);
+  assert.deepEqual(reader.mutedPlayers,[]);
+  for (const topic of ['general','meeting-corridor']) {
+    const blocked=await act(other,{op:'send',text:'no',topic});
+    assert.equal(blocked.status,409);
+    assert.equal((await blocked.json()).code,'muted');
+  }
+  const stripped=await ok(admin,{op:'delete_image',seq});
+  assert.equal(stripped.messages[1].text,'caption');
+  assert.equal(stripped.messages[1].hasImage,false);
+  assert.deepEqual(stripped.images,{});
+  await ok(admin,{op:'delete',seq});
+  const empty=await ok(admin,{op:'delete',seq:result.messages[0].seq});
+  assert.deepEqual(empty.messages,[]);
+  assert.equal(empty.mutedPlayers.length,1);
+  await ok(admin,{op:'unmute',target});
+  const back=await ok(other,{op:'send',text:'back'});
+  assert.equal(back.muted,false);
+  const last=back.messages[0].seq;
+  await db.exec('reset role');
+  await db.query("insert into prestige_account.door_images values($1,'data:image/jpeg;base64,fixture')",[last]);
+  await db.exec('set role service_role');
+  await ok(admin,{op:'delete',seq:last});
+  await db.exec('reset role');
+  assert.equal((await db.query('select * from prestige_account.door_images')).rows.length,0);
+  await db.exec('set role anon');
+  await assert.rejects(db.query('select * from prestige_account.door_mutes'),/permission denied/);
+});

@@ -168,7 +168,13 @@ the same text within ten seconds trigger a ten-second pause after the third
 post. This applies per account across both rooms, ignoring case and extra
 whitespace. Other people can still post.
 
-On a message, the owner's **•••** menu contains Reject and Ban. Both block
+The server identifies the owner by Prestige ID and shows a red sword badge.
+In **•••**, Delete message permanently removes the post and its attached
+photo. Remove image keeps the caption. Mute prevents posting in both rooms
+until the owner selects Unmute on a post or in Participants. Muted players
+retain their existing reading permissions.
+
+The owner's **•••** menu also contains Reject and Ban. Both block
 that ID across sessions and hide its posts in both topics. A ban cannot
 be downgraded by rejecting the same account.
 Neither action changes the clan application. Blocks apply to IDs and cannot
