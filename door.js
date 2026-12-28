@@ -294,8 +294,9 @@
     return icon;
   }
 
-  function ownerBadge() {
-    const badge = element('span','Owner','badge Owner');
+  function ownerBadge(user) {
+    const badge = user.isOwner ? element('span','Owner','badge sword-tag Owner') :
+      element('span','Co-owner','badge sword-tag CoOwner');
     const sword = document.createElementNS('http://www.w3.org/2000/svg','svg');
     const icon = document.createElementNS(sword.namespaceURI,'use');
     icon.setAttribute('href','#owner-sword');
@@ -320,7 +321,7 @@
     }
     row.append(title);
     if (inChat && name!==user.username) row.append(element('small','@'+user.username,'handle'));
-    row.append(user.isOwner ? ownerBadge() : element('span',user.status,'badge '+user.status));
+    row.append(user.isOwner || user.isCoOwner ? ownerBadge(user) : element('span',user.status,'badge '+user.status));
     return row;
   }
 
@@ -344,7 +345,7 @@
         item.title = '@'+user.username;
         item.style.setProperty('--hue',hue(user.username));
         item.append(avatar(user.username,custom?.avatar),element('strong',custom?.displayName || user.username));
-        if (user.isOwner) item.append(ownerBadge());
+        if (user.isOwner || user.isCoOwner) item.append(ownerBadge(user));
         if (user===player) item.append(element('small','You'));
         names.append(item);
       }
@@ -500,12 +501,12 @@
     for (const [id,values] of Object.entries(data.profiles || {})) {
       if (visible.has(id)) profiles.set(id,values);
     }
-    if (player?.isOwner!==data.isOwner || player?.username!==data.username || player.status!==data.status || player.profileId!==data.profileId || !historyData) {
+    if (player?.isOwner!==data.isOwner || player?.isCoOwner!==data.isCoOwner || player?.username!==data.username || player.status!==data.status || player.profileId!==data.profileId || !historyData) {
       profile.replaceChildren(avatar(data.username,profiles.get(data.profileId)?.avatar),identity(data));
       profile.title = '@'+data.username+' · Edit Door profile';
       profile.hidden = false;
     }
-    player = {isOwner:data.isOwner,muted:data.muted,username:data.username,status:data.status,profileId:data.profileId,speaker:data.speaker};
+    player = {isOwner:data.isOwner,isCoOwner:data.isCoOwner,muted:data.muted,username:data.username,status:data.status,profileId:data.profileId,speaker:data.speaker};
     if (player.status!=='Approved') {
       drafts.delete('meeting-corridor');
       attachments.delete('meeting-corridor');

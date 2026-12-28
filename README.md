@@ -168,7 +168,8 @@ the same text within ten seconds trigger a ten-second pause after the third
 post. This applies per account across both rooms, ignoring case and extra
 whitespace. Other people can still post.
 
-The server identifies the owner by Prestige ID and shows a red sword badge.
+The server assigns the red Owner and blue Co-owner sword badges by Prestige ID.
+The Co-owner badge is cosmetic. Only the owner has moderation controls.
 In **•••**, Delete message permanently removes the post and its attached
 photo. Remove image keeps the caption. Mute prevents posting in both rooms
 until the owner selects Unmute on a post or in Participants. Muted players

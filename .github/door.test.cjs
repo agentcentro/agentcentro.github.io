@@ -395,7 +395,9 @@ test('Only owner can mute across rooms, remove a photo, and delete messages',asy
   const self=await ok(admin,{op:'send',text:'welcome'});
   assert.equal(self.isOwner,true);
   assert.equal(self.status,'Approved');
-  const result=await ok(other,{op:'send',text:'caption',isOwner:true,id:owner});
+  const result=await ok(other,{op:'send',text:'caption',isOwner:true,isCoOwner:true,id:owner});
+  assert.equal(result.isCoOwner,false);
+  assert.equal(result.messages[1].isCoOwner,false);
   assert.equal(result.isOwner,false);
   assert.equal(result.messages[0].isOwner,true);
   assert.equal(result.messages[1].isOwner,false);
@@ -439,4 +441,21 @@ test('Only owner can mute across rooms, remove a photo, and delete messages',asy
   assert.equal((await db.query('select * from prestige_account.door_images')).rows.length,0);
   await db.exec('set role anon');
   await assert.rejects(db.query('select * from prestige_account.door_mutes'),/permission denied/);
+  await db.exec('reset role');
+  const coId='K22A-5T26-P5VJ-D9EE';
+  const co=await join('MasonisaBigPro5');
+  await db.query("insert into prestige_account.accounts(id,username,verifier) values($1,'MasonisaBigPro5','test')",[coId]);
+  await db.query('update prestige_account.sessions set id=$1 where id=$2',[coId,co.id]);
+  await db.exec('set role service_role');
+  roster[coId]='MasonisaBigPro5';
+  const view=await ok(co,{op:'send',text:'hi'});
+  assert.equal(view.isCoOwner,true);
+  assert.equal(view.isOwner,false);
+  assert.equal(view.moderator,false);
+  assert.equal(view.status,'Approved');
+  const visible=(await ok(other,read)).messages.at(-1);
+  assert.equal(visible.isCoOwner,true);
+  assert.equal(visible.id,null);
+  for (const op of ['mute','unmute','delete','delete_image','ban','reject'])
+    assert.equal((await act(co,{op,seq:visible.seq,target})).status,403);
 });
