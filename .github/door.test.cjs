@@ -6,7 +6,7 @@ const {PGlite} = require('@electric-sql/pglite');
 
 const owner='3EPE-A88B-HUHY-2JP2';
 
-async function setup(t) {
+async function setup(t,review) {
   const {accountHandler}=await import('../supabase/functions/accounts/handler.mjs');
   const db=new PGlite();
   t.after(()=>db.close());
@@ -19,7 +19,7 @@ async function setup(t) {
   const handler=accountHandler('test',async q=>{
     const rpc=({door:'prestige_door',session:'prestige_session',redeem:'prestige_redeem'})[q.action] || 'prestige_account_request';
     return (await db.query('select public.'+rpc+'($1::jsonb) as value',[JSON.stringify(q)])).rows[0].value;
-  },async()=>roster);
+  },async()=>roster,review);
   const call=(token,body,action='door')=>handler(new Request('https://example.com/'+action,{
     method:'POST',body:JSON.stringify(body),headers:{'x-account-session':token,'x-prestige-id':owner}
   }));
@@ -338,4 +338,71 @@ test('Door accepts rapid chat and pauses only a repeating sender after the third
   await db.exec('set role service_role');
   assert.equal((await send('hello team')).status,200);
   assert.equal((await send('different')).status,200);
+});
+
+test('Images require authorized room access, daily slots and explicit approval before storage', async t=>{
+  const jpeg=Buffer.from('/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCACAAIADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD8qqKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAP/2Q==','base64');
+  const image='data:image/jpeg;base64,'+jpeg.toString('base64');
+  let calls=0, verdict=false;
+  const {db,roster,join,call}=await setup(t,async value=>{
+    calls++;
+    assert.equal(value,image);
+    if (verdict==='error') throw Error('offline');
+    return verdict;
+  });
+  await db.exec('reset role');
+  for (const file of fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql') && f>'202612270003_invites.sql').sort())
+    await db.exec(fs.readFileSync('supabase/migrations/'+file,'utf8'));
+  await db.exec('set role service_role');
+  const a=await join('First'),b=await join('Second');
+  const post={op:'send',image,text:'',topic:'meeting-corridor',approved:true};
+  assert.equal((await call(a.token,post)).status,403);
+  assert.equal((await call(a.token,{...post,image:'https://unsafe.example'})).status,400);
+  assert.equal((await call(a.token,{op:'reserve_image'})).status,400);
+  assert.equal(calls,0);
+  roster[a.id]=a.username;
+  assert.equal((await call(a.token,post)).status,422);
+  verdict='error';
+  assert.equal((await call(a.token,post)).status,503);
+  verdict=true;
+  const sent=await (await call(a.token,post)).json();
+  assert.equal(sent.messages.length,1);
+  const seq=String(sent.messages[0].seq);
+  assert.equal(sent.images[seq],image);
+  const read={op:'read',topic:post.topic};
+  assert.equal((await call(b.token,read)).status,403);
+  assert.deepEqual((await (await call(a.token,{op:'read'})).json()).images,{});
+  roster[b.id]=b.username;
+  assert.equal((await (await call(b.token,read)).json()).images[seq],image);
+  assert.deepEqual((await (await call(b.token,{...read,knownImages:[seq]})).json()).images,{});
+  verdict=false;
+  for (let i=0;i<2;i++) assert.equal((await call(a.token,post)).status,422);
+  const capped=await call(a.token,post);
+  assert.equal(capped.status,429);
+  assert.equal((await capped.json()).code,'image_limit');
+  assert.equal(calls,5);
+  assert.equal((await call(a.token,{op:'send',text:'text still works'})).status,200);
+  await db.exec('reset role');
+  assert.equal((await db.query('select count(*)::int as n from prestige_account.door_images')).rows[0].n,1);
+  await db.exec("insert into prestige_account.accounts(id,username,verifier) select 'cap'||i,'cap','x' from generate_series(1,9) i; insert into prestige_account.door_checks select (now() at time zone 'UTC')::date,'cap'||i,5 from generate_series(1,9) i;");
+  await db.exec('set role service_role');
+  assert.equal((await call(b.token,post)).status,429);
+  assert.equal(calls,5);
+});
+
+test('OpenAI checks reject flags, logo verdicts and incomplete responses',async ()=>{
+  const {imageReviewer}=await import('../supabase/functions/accounts/image-check.mjs');
+  const clean={results:[{flagged:false,categories:{sexual:false}}]};
+  const decision=safe=>({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({safe})}]}]});
+  assert.equal(imageReviewer(''),null);
+  const invoke=(...responses)=>imageReviewer('test',async (url,opts)=>{
+    assert.ok(url.startsWith('https://api.openai.com/v1/'));
+    assert.equal(opts.redirect,'error');
+    return Response.json(responses.shift());
+  })('photo');
+  assert.equal(await invoke({results:[{flagged:true}]}),false);
+  assert.equal(await invoke(clean,decision(false)),false);
+  assert.equal(await invoke(clean,decision(true)),true);
+  await assert.rejects(invoke(clean,{}));
+  await assert.rejects(invoke({}));
 });

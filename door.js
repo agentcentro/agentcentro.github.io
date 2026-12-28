@@ -23,6 +23,62 @@
   let showNav = false;
   const drafts = new Map();
   const attachments = new Map();
+  const photos = new Map();
+  const fileInput = find('#image-file');
+  const notice = find('#image-notice');
+  const viewer = document.createElement('dialog');
+  viewer.id = 'image-view';
+  viewer.setAttribute('aria-label','Shared image');
+  const closeViewer = document.createElement('button');
+  closeViewer.textContent = 'Close ×';
+  viewer.append(closeViewer);
+  viewer.onclick = () => viewer.close();
+  viewer.onclose = () => viewer.replaceChildren(closeViewer);
+  document.body.append(viewer);
+  let preparation = 0;
+  function imageNotice(message) {
+    notice.hidden = !message;
+    notice.textContent = message;
+  }
+  async function prepareImage(file) {
+    if (!file || controls.hidden || (request && !request.poll)) return;
+    const current = ++preparation;
+    if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size>10*1024*1024)
+      return imageNotice('Choose a PNG, JPEG or WebP up to 10 MB.');
+    imageNotice('Preparing preview…');
+    let bitmap;
+    try {
+      bitmap = await createImageBitmap(file);
+      if (current!==preparation) return;
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      let scale = Math.min(1,1024/Math.max(bitmap.width,bitmap.height));
+      for (let n=0;n<6;n++,scale*=0.8) {
+        canvas.width = Math.max(1,Math.round(bitmap.width*scale));
+        canvas.height = Math.max(1,Math.round(bitmap.height*scale));
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+        const preview = canvas.toDataURL('image/jpeg',0.84);
+        if (preview.length<=196631) {
+          attachments.set(topic,{preview,upload:true});
+          showAttachment();
+          updateInput();
+          input.focus();
+          return;
+        }
+      }
+      throw Error();
+    } catch {
+      if (current===preparation) imageNotice('Could not prepare this image. Choose another file.');
+    } finally { bitmap?.close(); }
+  }
+  find('#add-image').onclick = () => fileInput.click();
+  fileInput.onchange = () => { prepareImage(fileInput.files[0]); fileInput.value=''; };
+  input.addEventListener('paste',event=>{
+    const file = event.clipboardData?.files[0];
+    if (file) { event.preventDefault(); prepareImage(file); }
+  });
   const profiles = new Map();
   const editor = window.createDoorProfile(values => update({op:'profile',...values}),avatar);
   const gifs = window.createDoorGifs((link,preview)=>{
@@ -92,6 +148,8 @@
   }
 
   function showAttachment() {
+    preparation++;
+    imageNotice(attachments.get(topic)?.upload ? 'Sending shares this image with OpenAI for a safety check before posting. Up to 5 checks daily.' : '');
     const url = attachments.get(topic)?.preview;
     const image = find('#gif-draft img');
     find('#gif-draft').hidden = !url;
@@ -125,7 +183,7 @@
     const remaining = input.maxLength-text.length;
     find('#counter').hidden = remaining>50;
     find('#counter').textContent = remaining;
-    send.disabled = Date.now()<pauseUntil || !text || remaining<0 || Boolean(request && !request.poll);
+    send.disabled = Date.now()<pauseUntil || (!text && !attachments.get(topic)?.upload) || remaining<0 || Boolean(request && !request.poll);
   }
 
   function setPicker(open) {
@@ -170,6 +228,8 @@
     gifs.close();
     editor.close();
     profiles.clear();
+    photos.clear();
+    if (viewer.open) viewer.close();
     showAttachment();
     setSearch(false);
     setPicker(false);
@@ -296,7 +356,20 @@
       body.append(row);
       article.append(avatar(message.username,profiles.get(message.profileId)?.avatar));
     }
-    window.renderDoorLinks(body,message.text);
+    if (!message.hasImage || message.text!=='[Image]') window.renderDoorLinks(body,message.text);
+    const photo = message.hasImage && photos.get(String(message.seq));
+    if (photo) {
+      const button = element('button',null,'chat-photo');
+      const img = document.createElement('img');
+      img.alt = 'Image from '+message.username;
+      img.src = photo;
+      button.append(img);
+      button.onclick = () => {
+        viewer.replaceChildren(closeViewer,img.cloneNode());
+        viewer.showModal();
+      };
+      body.append(button);
+    }
     article.append(body);
     if (historyData.moderator && message.id && message.id!==owner) {
       const options = element('details');
@@ -362,6 +435,14 @@
   }
 
   function render(data,sent) {
+    const available = new Set(data.messages.filter(m=>m.hasImage).map(m=>String(m.seq)));
+    for (const id of photos.keys()) if (!available.has(id)) {
+      photos.delete(id);
+      if (viewer.open) viewer.close();
+    }
+    for (const [id,photo] of Object.entries(data.images || {})) {
+      if (available.has(id) && typeof photo==='string' && photo.startsWith('data:image/jpeg;base64,')) photos.set(id,photo);
+    }
     // Keep only the current channel's visible profile versions in memory.
     const visible = new Set([data.profileId,...data.messages.map(m=>m.profileId)]);
     for (const id of profiles.keys()) if (!visible.has(id)) profiles.delete(id);
@@ -401,14 +482,15 @@
       request.abort();
     }
     clearTimeout(timer);
-    const sentGif = attachments.get(topic);
+    const sentAttachment = attachments.get(topic);
     const task = request = new AbortController();
     task.poll = payload.op==='read';
     if (!task.poll) {
       setAccess();
       updateInput();
     }
-    const timeout = setTimeout(()=>task.abort(),12000);
+    if (payload.image) imageNotice('Checking image before posting…');
+    const timeout = setTimeout(()=>task.abort(),payload.image ? 35000 : 12000);
     try {
       const user = await session('get');
       if (task!==request) return;
@@ -420,6 +502,7 @@
       }
       token = user.token;
       const body = {...payload,topic};
+      if (photos.size && task.poll) body.knownImages = [...photos.keys()];
       if (profiles.size) body.knownProfiles = [...profiles.keys()];
       const response = await fetch(accountApi+'/door',{
         method:'POST',headers:{...accountHeaders(token,user.id),'Content-Type':'application/json'},
@@ -446,6 +529,11 @@
         }
         return;
       }
+      if (payload.image && !response.ok && response.status!==429) {
+        imageNotice(response.status===422 ? 'Image blocked by the safety check. Choose a different image.' :
+          'Image not sent. The safety check could not finish.');
+        return;
+      }
       if (payload.op==='profile' && !response.ok) {
         if (response.status===429) {
           const details = await response.json();
@@ -455,7 +543,10 @@
       }
       if (response.status===429) {
         const details = await response.json().catch(()=>null);
-        if (task===request) pauseSending(details?.retryAfter || 1);
+        if (task!==request) return;
+        if (details?.code==='image_limit') return imageNotice('Daily image limit reached. Checks reset at midnight UTC.');
+        if (payload.image) showAttachment();
+        pauseSending(details?.retryAfter || 1);
         return;
       }
       if (!response.ok) throw Error();
@@ -466,7 +557,7 @@
       if (payload.op==='send') {
         if (data.retryAfter>0) pauseSending(data.retryAfter);
         if (draftText()===payload.text) input.value = '';
-        if (attachments.get(topic)===sentGif) attachments.delete(topic);
+        if (attachments.get(topic)===sentAttachment) attachments.delete(topic);
         showAttachment();
         drafts.delete(topic);
       }
@@ -475,6 +566,7 @@
       if (payload.op==='profile') return {saved:true};
     } catch {
       if (task===request) {
+        if (payload.image) imageNotice('Could not confirm the upload. Check chat before retrying.');
         connection('Reconnecting');
         if (!historyData) empty('Reconnecting…');
         note.textContent = task.poll ? 'Can’t reach Door. Retrying…' : 'Couldn’t confirm that action. Check the chat before trying again.';
@@ -562,8 +654,10 @@
   form.onsubmit = event => {
     event.preventDefault();
     const text = draftText();
-    if (!controls.hidden && Date.now()>=pauseUntil && text && text.length<=input.maxLength) {
-      update({op:'send',text});
+    const attachment = attachments.get(topic);
+    const image = attachment?.upload ? attachment.preview : undefined;
+    if (!controls.hidden && Date.now()>=pauseUntil && (text || image) && text.length<=input.maxLength) {
+      update({op:'send',text,image});
       input.focus();
     }
   };

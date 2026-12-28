@@ -261,6 +261,14 @@ footer { padding: 8px 18px max(20px,env(safe-area-inset-bottom)); }
 #door-note { color: #ffdaa2; font-size: 14px; margin-bottom: 10px; text-align: center; }
 #door-note:empty { display: none; }
 #door-controls { position: relative; }
+#image-notice { display: block; margin: 0 4px 8px; color: #d7baff; font-size: 13px; }
+#add-image { height: 38px; width: 26px; flex: none; color: #d7baff; }
+#add-image:hover { color: white; }
+.post .chat-photo { display: block; margin-top: 6px; width: fit-content; max-width: 100%; padding: 0; background: none; cursor: zoom-in; }
+.chat-photo img { display: block; max-width: min(100%, 420px); max-height: 320px; border-radius: 10px; object-fit: contain; }
+#image-view { background: #141021; border: 1px solid var(--line); border-radius: 14px; margin: auto; padding: 8px; }
+#image-view img { display: block; max-width: 88vw; max-height: 80dvh; }
+#image-view::backdrop { background: #05040bd9; }
 #door-compose {
   display: flex; align-items: flex-end; gap: 8px; padding: 8px 10px 8px 18px;
   background: linear-gradient(105deg,#f0dfff0c,#cbadff20),#17132988;

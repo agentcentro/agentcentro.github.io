@@ -11,6 +11,7 @@ const random = () => randomBytes(32).toString('base64url');
 const pinPair = () => randomInt(10)+String.fromCharCode(97+randomInt(26));
 const encoder = new TextEncoder();
 const profileBodyLimit = 48*1024;
+const imageBodyLimit = 204*1024;
 const profileId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 // Check the actual byte count even when the browser doesn't send Content-Length.
@@ -20,24 +21,26 @@ async function doorBody(req) {
   let json='';
   for await (const chunk of req.body) {
     size+=chunk.length;
-    if (size>profileBodyLimit) return null;
+    if (size>imageBodyLimit) return null;
     json+=decoder.decode(chunk,{stream:true});
   }
   const data=JSON.parse(json+decoder.decode());
-  if (data?.op!=='profile' && size>4000) return null;
+  const limit=data?.op==='profile' ? profileBodyLimit :
+    data?.op==='send' && data.image!==undefined ? imageBodyLimit : 4000;
+  if (size>limit) return null;
   return {data};
 }
 
-// Accept only small square JPEGs generated from the browser's canvas.
+// Accept small square avatars or a single bounded chat JPEG.
 // Read dimensions from the frame header, never from client-supplied metadata.
-function validAvatar(url) {
-  if (url===null) return true;
+function validJpeg(url,chat=false) {
+  if (url===null) return !chat;
   const prefix='data:image/jpeg;base64,';
   if (typeof url!=='string' || !url.startsWith(prefix)) return false;
   const encoded=url.slice(prefix.length);
   let bytes;
   try { bytes=atob(encoded); } catch { return false; }
-  if (bytes.length>32768 || btoa(bytes)!==encoded || !bytes.startsWith('\xff\xd8')) return false;
+  if (bytes.length>(chat ? 144*1024 : 32768) || btoa(bytes)!==encoded || !bytes.startsWith('\xff\xd8')) return false;
   const byte=i=>bytes.charCodeAt(i);
   const word=i=>byte(i)*256+byte(i+1);
   let frame=false, scan=false, quantization=false, huffman=false;
@@ -51,7 +54,8 @@ function validAvatar(url) {
     if (!(length>=2 && i+length<=bytes.length)) return false;
     if (marker===0xc0 || marker===0xc2) {
       const height=word(i+3), width=word(i+5);
-      if (frame || byte(i+2)!==8 || height!==width || width<128 || width>256 ||
+      if (frame || byte(i+2)!==8 ||
+        (chat ? Math.min(width,height)<1 || Math.max(width,height)>1024 : height!==width || width<128 || width>256) ||
         ![1,3].includes(byte(i+7)) || length!==8+3*byte(i+7)) return false;
       frame=true;
     } else if (marker===0xdb) quantization=true;
@@ -91,7 +95,7 @@ function applicationId() {
   return id;
 }
 
-export function accountHandler(secret,rpc,roster) {
+export function accountHandler(secret,rpc,roster,reviewImage=null) {
   const mac = value=>createHmac('sha256',secret).update(value).digest('hex');
   return async req=>{
     if (req.method==='OPTIONS') return new Response(null,{headers});
@@ -99,7 +103,7 @@ export function accountHandler(secret,rpc,roster) {
       const action = new URL(req.url).pathname.split('/').pop();
       if (!['login','register','logout','door','session','redeem','password','clan','decisions'].includes(action)) return reply(404);
       if (req.method!=='POST') return reply(405);
-      if (Number(req.headers.get('content-length'))>(action==='door'?profileBodyLimit:4000)) return reply(413);
+      if (Number(req.headers.get('content-length'))>(action==='door'?imageBodyLimit:4000)) return reply(413);
       const q = {action};
       if (action==='decisions') {
         const result=await rpc(q);
@@ -123,6 +127,12 @@ export function accountHandler(secret,rpc,roster) {
           if (!clan) {
             q.topic=data?.topic===undefined ? 'general' : data.topic;
             if (!['general','meeting-corridor'].includes(q.topic)) return reply(400);
+            if (data?.knownImages!==undefined) {
+              const ids=data.knownImages;
+              if (!Array.isArray(ids) || ids.length>60 ||
+                !ids.every(id=>typeof id==='string' && /^[0-9]{1,19}$/.test(id))) return reply(400);
+              q.knownImages=ids;
+            }
             if (data?.knownProfiles!==undefined) {
               const ids=data.knownProfiles;
               if (!Array.isArray(ids) || ids.length>61 ||
@@ -136,11 +146,21 @@ export function accountHandler(secret,rpc,roster) {
             q.bio=data.bio.trim().normalize('NFC');
             if ([...q.displayName].length>32 || [...q.bio].length>160 ||
               /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/u.test(q.displayName) ||
-              /[\u0000\p{Cs}]/u.test(q.bio) || !validAvatar(data.avatar)) return reply(400);
+              /[\u0000\p{Cs}]/u.test(q.bio) || !validJpeg(data.avatar)) return reply(400);
             q.avatar=data.avatar;
           } else if (!clan && data?.op==='send') {
-            if (typeof data.text!=='string' || !data.text.trim() || data.text.length>500) return reply(400);
-            q.text=data.text.trim();
+            if (typeof data.text!=='string' || data.text.length>500) return reply(400);
+            if (data.image!==undefined) {
+              if (!validJpeg(data.image,true)) return reply(400);
+              if (!reviewImage) return reply(503,{code:'image_unavailable'});
+              const slot=await rpc({...q,op:'reserve_image',roster:await roster()});
+              if (slot.status!==200) return reply(slot.status,slot.data);
+              try {
+                if (await reviewImage(data.image)!==true) return reply(422,{code:'image_rejected'});
+              } catch { return reply(503,{code:'image_unavailable'}); }
+              q.image=data.image;
+            } else if (!data.text.trim()) return reply(400);
+            q.text=data.text.trim() || '[Image]';
           } else if (['ban',clan?'remove':'reject'].includes(data?.op)) {
             if (typeof data.target!=='string' || !/^(?:[A-Z0-9]{4}-){3}[A-Z0-9]{4}$/.test(data.target)) return reply(400);
             q.target=data.target;
