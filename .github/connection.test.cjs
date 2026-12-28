@@ -71,6 +71,7 @@ function browser(t, initial, {blocked=false}={}) {
       run('door-profile.js');
       run('door-links.js');
       run('door-gifs.js');
+      run('door-reactions.js');
       run('door.js');
     } else {
       run('clan-admin.js');

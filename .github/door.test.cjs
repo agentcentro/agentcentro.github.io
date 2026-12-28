@@ -373,7 +373,7 @@ test('Images require valid files and room access without using daily review slot
   assert.equal((await db.query('select count(*)::int as n from prestige_account.door_checks')).rows[0].n,0);
 });
 
-test('Only owner can mute across rooms, remove a photo, and delete messages',async t=>{
+test('Only the owner can mute across rooms or remove other players’ photos and posts',async t=>{
   const {db,roster,call,join}=await setup(t);
   await db.exec('reset role');
   for (const file of fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql') && f>'202612270003_invites.sql').sort())
@@ -407,7 +407,7 @@ test('Only owner can mute across rooms, remove a photo, and delete messages',asy
   await db.query("insert into prestige_account.door_images values($1,'data:image/jpeg;base64,fixture')",[seq]);
   await db.exec('set role service_role');
   for (const op of ['mute','unmute','delete','delete_image'])
-    assert.equal((await act(other,{op,seq,target,id:owner,moderator:true})).status,403);
+    assert.equal((await act(other,{op,seq:self.messages[0].seq,target,id:owner,moderator:true})).status,403);
   assert.equal((await act(admin,{op:'mute',target:owner})).status,403);
   assert.equal((await act(admin,{op:'delete',seq,topic:'meeting-corridor'})).status,404);
   assert.equal((await act(admin,{op:'delete',seq:-1})).status,400);
@@ -456,6 +456,52 @@ test('Only owner can mute across rooms, remove a photo, and delete messages',asy
   const visible=(await ok(other,read)).messages.at(-1);
   assert.equal(visible.isCoOwner,true);
   assert.equal(visible.id,null);
+  const foreign=(await ok(admin,{op:'send',text:'Owner post'})).messages.at(-1);
   for (const op of ['mute','unmute','delete','delete_image','ban','reject'])
-    assert.equal((await act(co,{op,seq:visible.seq,target})).status,403);
+    assert.equal((await act(co,{op,seq:foreign.seq,target})).status,403);
+  await ok(co,{op:'delete',seq:visible.seq});
+});
+
+test('Door reactions belong to the authenticated player and disappear on deletion',async t=>{
+  const {db,roster,join,call}=await setup(t);
+  await db.exec('reset role');
+  for (const file of fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql') && f>'202612270003_invites.sql').sort())
+    await db.exec(fs.readFileSync('supabase/migrations/'+file,'utf8'));
+  await db.exec('set role service_role');
+  const a=await join('Twin'),b=await join('Twin'),c=await join('Reader');
+  const ok=async(user,body)=>{
+    const response=await call(user.token,body);
+    assert.equal(response.status,200);
+    return (await response.json()).messages;
+  };
+  const [post]=await ok(a,{op:'send',text:'hello'});
+  assert.equal(post.mine,true);
+  const seq=post.seq;
+  const react={op:'react',seq,emoji:'❤️',active:true};
+  for (const bad of [{emoji:'hi'},{emoji:'👍👍'},{active:1},{seq:0}])
+    assert.equal((await call(b.token,{...react,...bad})).status,400);
+  assert.equal((await call(b.token,{...react,topic:'meeting-corridor'})).status,403);
+  roster[b.id]=b.username;
+  assert.equal((await call(b.token,{...react,topic:'meeting-corridor'})).status,404);
+  for (const op of ['delete','delete_image'])
+    assert.equal((await call(b.token,{op,seq,mine:true,id:a.id})).status,403);
+  const [view]=await ok(b,react);
+  assert.equal(view.mine,false);
+  assert.deepEqual(view.reactions,[{emoji:'❤',count:1,mine:true}]);
+  assert.equal((await ok(b,{...react,emoji:'❤'}))[0].reactions[0].count,1);
+  await ok(c,react);
+  assert.deepEqual((await ok(a,{op:'read'}))[0].reactions,[{emoji:'❤',count:2,mine:false}]);
+  assert.deepEqual((await ok(b,{...react,active:false,id:c.id}))[0].reactions,[{emoji:'❤',count:1,mine:false}]);
+  await db.exec('reset role');
+  await db.query('insert into prestige_account.door_mutes(player) values($1)',[b.id]);
+  await db.query("insert into prestige_account.door_images values($1,'data:image/jpeg;base64,fixture')",[seq]);
+  await db.exec('set role service_role');
+  assert.equal((await call(b.token,react)).status,409);
+  assert.equal((await ok(a,{op:'delete_image',seq}))[0].hasImage,false);
+  assert.deepEqual(await ok(a,{op:'delete',seq}),[]);
+  assert.equal((await call(c.token,react)).status,404);
+  await db.exec('reset role');
+  assert.equal((await db.query('select * from prestige_account.door_reactions')).rows.length,0);
+  await db.exec('set role anon');
+  await assert.rejects(db.query('select * from prestige_account.door_reactions'),/permission denied/);
 });

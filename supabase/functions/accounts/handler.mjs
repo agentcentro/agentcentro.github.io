@@ -155,9 +155,15 @@ export function accountHandler(secret,rpc,roster) {
               q.image=data.image;
             } else if (!data.text.trim()) return reply(400);
             q.text=data.text.trim() || '[Image]';
-          } else if (!clan && ['delete','delete_image'].includes(data?.op)) {
+          } else if (!clan && ['delete','delete_image','react'].includes(data?.op)) {
             if (!Number.isSafeInteger(data.seq) || data.seq<1) return reply(400);
             q.seq=data.seq;
+            if (data.op==='react') {
+              if (typeof data.active!=='boolean' || typeof data.emoji!=='string' ||
+                  !/^\p{Extended_Pictographic}\uFE0F?$/u.test(data.emoji)) return reply(400);
+              q.emoji=data.emoji.replace('\uFE0F','');
+              q.active=data.active;
+            }
           } else if ((clan ? ['ban','remove'] : ['ban','reject','mute','unmute']).includes(data?.op)) {
             if (typeof data.target!=='string' || !/^(?:[A-Z0-9]{4}-){3}[A-Z0-9]{4}$/.test(data.target)) return reply(400);
             q.target=data.target;

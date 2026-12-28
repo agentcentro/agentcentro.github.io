@@ -23,6 +23,7 @@
   let showNav = false;
   const drafts = new Map();
   const attachments = new Map();
+  const reactions = window.createDoorReactions(update);
   const photos = new Map();
   const fileInput = find('#image-file');
   const notice = find('#image-notice');
@@ -228,6 +229,7 @@
     gifs.close();
     editor.close();
     profiles.clear();
+    reactions.close();
     photos.clear();
     if (viewer.open) viewer.close();
     showAttachment();
@@ -399,10 +401,12 @@
       body.append(button);
     }
     article.append(body);
-    if (historyData.moderator && message.id) {
+    reactions.attach(article,body,message,player.muted);
+    const moderate = historyData.moderator && message.id && message.id!==owner;
+    if (message.mine || (historyData.moderator && message.id)) {
       const options = element('details');
       const toggle = element('summary','•••');
-      toggle.setAttribute('aria-label','Moderate '+message.username);
+      toggle.setAttribute('aria-label','Message actions for '+message.username);
       const menu = element('div');
       function action(label,payload,question,danger=false) {
         const button = element('button',label,danger ? 'danger' : '');
@@ -414,7 +418,7 @@
       }
       const who = '@'+message.username;
       const target = message.id;
-      if (target!==owner) {
+      if (moderate) {
         const muted = historyData.mutedPlayers?.some(user=>user.id===target);
         action(muted?'Unmute':'Mute',{op:muted?'unmute':'mute',target},
           muted ? '' : 'Mute '+who+' in both rooms until you unmute them?');
@@ -425,7 +429,7 @@
       }
       action(message.hasImage && message.text==='[Image]' ? 'Delete image' : 'Delete message',{op:'delete',seq:message.seq},
         'Permanently delete this message from '+who+(message.hasImage?' and its image':'')+' for everyone?',true);
-      if (target!==owner) {
+      if (moderate) {
         for (const label of ['Reject','Ban']) {
           action(label,{op:label.toLowerCase(),target},
             label+' '+who+' ('+target+')? This blocks Door and hides their messages in both topics.',true);
@@ -487,6 +491,7 @@
   }
 
   function render(data,sent) {
+    reactions.sync(data);
     const available = new Set(data.messages.filter(m=>m.hasImage).map(m=>String(m.seq)));
     for (const id of photos.keys()) if (!available.has(id)) {
       photos.delete(id);
@@ -561,7 +566,7 @@
       }
       token = user.token;
       const body = {...payload,topic};
-      if (photos.size && task.poll) body.knownImages = [...photos.keys()];
+      if (photos.size && (task.poll || payload.op==='react')) body.knownImages = [...photos.keys()];
       if (profiles.size) body.knownProfiles = [...profiles.keys()];
       const response = await fetch(accountApi+'/door',{
         method:'POST',headers:{...accountHeaders(token,user.id),'Content-Type':'application/json'},
@@ -571,6 +576,10 @@
       if ([401,403].includes(response.status)) {
         const reason = await response.json().catch(()=>null);
         if (task!==request) return;
+        if (reason?.code==='not_author') {
+          note.textContent = 'You can only delete your own messages.';
+          return;
+        }
         if (response.status===403 && reason?.code==='approval_required' && topic==='meeting-corridor') {
           request = null;
           player = null;
@@ -588,12 +597,18 @@
         }
         return;
       }
+      if (response.status===409 && payload.op==='react') {
+        const reason = await response.json();
+        if (task!==request) return;
+        note.textContent = reason.code==='reaction_limit' ? 'This message already has 20 different reactions.' : 'You’re muted in Door.';
+        return;
+      }
       if (response.status===409 && payload.op==='send') {
         request = null;
         showAttachment();
         return update();
       }
-      if (response.status===404 && ['delete','delete_image','mute','unmute'].includes(payload.op)) {
+      if (response.status===404 && ['react','delete','delete_image','mute','unmute'].includes(payload.op)) {
         note.textContent = 'That post or player is no longer available.';
         return;
       }

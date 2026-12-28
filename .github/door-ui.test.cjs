@@ -39,7 +39,10 @@ async function openDoor(t,status) {
     assert.ok([general,meeting].includes(topic));
     const player={username:user.username,status:server.status};
     if(op==='send' && server.pause) return Response.json({retryAfter:server.pause},{status:429});
-    if(op==='send') speak(topic,player.username,player.status,text);
+    if(op==='send') {
+      speak(topic,player.username,player.status,text);
+      messages[topic].at(-1).mine=true;
+    }
     return Response.json({...player,topic,messages:messages[topic]});
   };
   function type(text) {
@@ -59,7 +62,7 @@ async function openDoor(t,status) {
     w.dispatchEvent(new w.Event('focus'));
     await tick();
   }
-  for (const script of ['door-profile','door-links','door-gifs','door']) w.eval(fs.readFileSync(script+'.js','utf8'));
+  for (const script of ['door-profile','door-links','door-gifs','door-reactions','door']) w.eval(fs.readFileSync(script+'.js','utf8'));
   await tick();
   return {w,find,button,input,server,requests,type,post,select,refresh,speak};
 }
@@ -120,7 +123,9 @@ test('Door requires a session, lets waiting players send plain text only in gene
   assert.equal(find('#door-feed article p').textContent,'<img src=x>');
   assert.equal(find('#door-feed article p img'),null);
   assert.ok(find('#door-feed article time'));
-  assert.equal(find('#door-feed article button'),null);
+  assert.ok(find('#door-feed article .reaction-add'));
+  assert.equal(find('#door-feed article details button').textContent,'Delete message');
+  assert.equal(find('#door-feed article details button + button'),null);
   assert.deepEqual(requests.map(r=>[r.op,r.topic]),[['read',general],['send',general]]);
   server.blocked=true;
   await refresh();

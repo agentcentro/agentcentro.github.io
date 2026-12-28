@@ -170,10 +170,19 @@ whitespace. Other people can still post.
 
 The server assigns the red Owner and blue Co-owner sword badges by Prestige ID.
 The Co-owner badge is cosmetic. Only the owner has moderation controls.
-In **•••**, Delete message permanently removes the post and its attached
+Every signed-in player can delete their own posts. Only the owner can
+delete someone else's. In **•••**, Delete message removes the post and its attached
 photo. Remove image keeps the caption. Mute prevents posting in both rooms
 until the owner selects Unmute on a post or in Participants. Muted players
 retain their existing reading permissions.
+
+Use the smiley beside a message to search reactions or browse categories.
+Click a reaction to add it, or click your highlighted reaction to remove it.
+Door stores counts per message and keeps frequently used emoji in this
+browser. Each message supports up to 20 distinct emoji. Muted players can
+remove existing reactions but cannot add new ones. Apply
+`supabase/migrations/202612280009_door_reactions.sql` after the co-owner
+badge migration and deploy the updated accounts function.
 
 The owner's **•••** menu also contains Reject and Ban. Both block
 that ID across sessions and hide its posts in both topics. A ban cannot
