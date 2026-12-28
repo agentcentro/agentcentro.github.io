@@ -101,7 +101,7 @@ export function accountHandler(secret,rpc,roster) {
     if (req.method==='OPTIONS') return new Response(null,{headers});
     try {
       const action = new URL(req.url).pathname.split('/').pop();
-      if (!['login','register','logout','door','session','redeem','password','clan','decisions'].includes(action)) return reply(404);
+      if (!['login','register','logout','door','presence','session','redeem','password','clan','decisions'].includes(action)) return reply(404);
       if (req.method!=='POST') return reply(405);
       if (Number(req.headers.get('content-length'))>(action==='door'?imageBodyLimit:4000)) return reply(413);
       const q = {action};
@@ -109,7 +109,7 @@ export function accountHandler(secret,rpc,roster) {
         const result=await rpc(q);
         return reply(result.status,result.data);
       }
-      if (['logout','door','session','clan'].includes(action)) {
+      if (['logout','door','presence','session','clan'].includes(action)) {
         const token=req.headers.get('x-account-session');
         if (!token || !/^[\w-]{43}$/.test(token)) return reply(401);
         q.hash=mac('session:'+token);

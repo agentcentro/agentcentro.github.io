@@ -28,7 +28,7 @@ window.createDoorProfile = function (save, avatar) {
   }
 
   function preview() {
-    picture.replaceChildren(avatar(current.username,image));
+    picture.replaceChildren(avatar(current.username,image,current.speaker));
     find('profile-name').textContent = display.value.trim() || current.username;
     remove.disabled = busy || !image;
   }

@@ -219,6 +219,15 @@ article.continued summary { height: 24px; }
   color: #fffdff;
 }
 .avatar svg { width: 75%; height: 75%; }
+.avatar[data-speaker] { position: relative; }
+.avatar[data-speaker]::after {
+  content: ""; position: absolute; right: -1px; bottom: -1px;
+  width: 35%; aspect-ratio: 1; border-radius: 50%;
+  border: 2px solid #171420;
+  background: radial-gradient(circle, #171420 32%, #9695a3 36%);
+}
+.avatar[data-online=true]::after { background: #39c579; }
+#profile-picture .avatar[data-speaker]::after { border-width: 4px; }
 #participants-list .avatar { width: 33px; height: 33px; }
 #door-user .avatar { width: 35px; height: 35px; }
 .post { min-width: 0; flex: 1; overflow-wrap: anywhere; }

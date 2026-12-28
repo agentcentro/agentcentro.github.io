@@ -94,6 +94,21 @@
   const calendar = new Intl.DateTimeFormat(undefined,{month:'long',day:'numeric',year:'numeric'});
   let topic = 'general';
   let token, request, timer, snapshot, player, historyData;
+  let online = new Set(), presenceTimeout;
+
+  function markPresence(icon) {
+    const connected = online.has(icon.dataset.speaker);
+    icon.dataset.online = String(connected);
+    icon.title = connected ? 'Online' : 'Offline';
+    icon.setAttribute('aria-label',icon.title);
+  }
+
+  function showPresence(speakers) {
+    clearTimeout(presenceTimeout);
+    online = new Set(Array.isArray(speakers) && navigator.onLine!==false ? speakers : []);
+    document.querySelectorAll('.avatar[data-speaker]').forEach(markPresence);
+    if (online.size) presenceTimeout = setTimeout(()=>showPresence([]),45000);
+  }
 
   function element(tag,text,className) {
     const node = document.createElement(tag);
@@ -103,6 +118,7 @@
   }
 
   function connection(state) {
+    if (state!=='Connected') showPresence([]);
     find('#connection').textContent = state;
     find('#connection').dataset.live = String(state==='Connected');
   }
@@ -277,9 +293,11 @@
     return colors[hash%colors.length];
   }
 
-  function avatar(name,image) {
+  function avatar(name,image,speaker) {
     const icon = element('b',null,'avatar');
-    icon.setAttribute('aria-hidden','true');
+    icon.dataset.speaker = speaker || '';
+    icon.setAttribute('role','img');
+    markPresence(icon);
     if (image?.startsWith('data:image/jpeg;base64,')) {
       const picture = element('img');
       picture.alt = '';
@@ -328,7 +346,7 @@
   }
 
   function renderParticipants() {
-    // This is a list of speakers, not a presence service. No private contacts.
+    // Show presence only for speakers visible in this room.
     const list = find('#participants-list');
     const speakers = new Map();
     for (const user of [player,...historyData.messages]) {
@@ -346,7 +364,7 @@
         const custom = profiles.get(user.profileId);
         item.title = '@'+user.username;
         item.style.setProperty('--hue',hue(user.username));
-        item.append(avatar(user.username,custom?.avatar),element('strong',custom?.displayName || user.username));
+        item.append(avatar(user.username,custom?.avatar,user.speaker),element('strong',custom?.displayName || user.username));
         if (user.isOwner || user.isCoOwner) item.append(ownerBadge(user));
         if (user===player) item.append(element('small','You'));
         names.append(item);
@@ -384,7 +402,7 @@
       const row = identity(message,true);
       row.append(time);
       body.append(row);
-      article.append(avatar(message.username,profiles.get(message.profileId)?.avatar));
+      article.append(avatar(message.username,profiles.get(message.profileId)?.avatar,message.speaker));
     }
     if (!message.hasImage || message.text!=='[Image]') window.renderDoorLinks(body,message.text);
     const photo = message.hasImage && photos.get(String(message.seq));
@@ -491,6 +509,7 @@
   }
 
   function render(data,sent) {
+    showPresence(data.online);
     reactions.sync(data);
     const available = new Set(data.messages.filter(m=>m.hasImage).map(m=>String(m.seq)));
     for (const id of photos.keys()) if (!available.has(id)) {
@@ -507,7 +526,7 @@
       if (visible.has(id)) profiles.set(id,values);
     }
     if (player?.isOwner!==data.isOwner || player?.isCoOwner!==data.isCoOwner || player?.username!==data.username || player.status!==data.status || player.profileId!==data.profileId || !historyData) {
-      profile.replaceChildren(avatar(data.username,profiles.get(data.profileId)?.avatar),identity(data));
+      profile.replaceChildren(avatar(data.username,profiles.get(data.profileId)?.avatar,data.speaker),identity(data));
       profile.title = '@'+data.username+' · Edit Door profile';
       profile.hidden = false;
     }
@@ -744,6 +763,8 @@
     }
   };
   window.addEventListener('focus',()=>update());
+  window.addEventListener('offline',()=>showPresence([]));
+  window.addEventListener('online',()=>update());
   window.addEventListener('pagehide',reset);
   window.addEventListener('pageshow',event=>{ if (event.persisted) update(); });
   document.addEventListener('visibilitychange',()=>{

@@ -17,7 +17,7 @@ async function setup(t) {
   const roster={[owner]:'Centroscape'};
   await db.exec('set role service_role');
   const handler=accountHandler('test',async q=>{
-    const rpc=({door:'prestige_door',session:'prestige_session',redeem:'prestige_redeem'})[q.action] || 'prestige_account_request';
+    const rpc=({door:'prestige_door',presence:'prestige_presence',session:'prestige_session',redeem:'prestige_redeem'})[q.action] || 'prestige_account_request';
     return (await db.query('select public.'+rpc+'($1::jsonb) as value',[JSON.stringify(q)])).rows[0].value;
   },async()=>roster);
   const call=(token,body,action='door')=>handler(new Request('https://example.com/'+action,{
@@ -504,4 +504,36 @@ test('Door reactions belong to the authenticated player and disappear on deletio
   assert.equal((await db.query('select * from prestige_account.door_reactions')).rows.length,0);
   await db.exec('set role anon');
   await assert.rejects(db.query('select * from prestige_account.door_reactions'),/permission denied/);
+});
+
+test('Website presence expires by session and is limited to visible speakers',async t=>{
+  const {db,roster,join,call}=await setup(t);
+  await db.exec('reset role');
+  for (const file of fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql') && f>'202612270003_invites.sql').sort())
+    await db.exec(fs.readFileSync('supabase/migrations/'+file,'utf8'));
+  await db.exec('set role service_role');
+  const a=await join('Twin'),b=await join('Twin'),c=await join('Reader');
+  const pulse=user=>call(user.token,{id:b.id},'presence');
+  const read=async()=> (await call(c.token,{op:'read'})).json();
+  assert.equal((await call('',{},'presence')).status,401);
+  assert.equal((await call('a'.repeat(43),{},'presence')).status,401);
+  const posted=await (await call(a.token,{op:'send',text:'hello'})).json();
+  assert.deepEqual((await read()).online,[]);
+  assert.equal((await pulse(a)).status,200);
+  assert.deepEqual((await read()).online,[posted.speaker]);
+  roster[b.id]=b.username;
+  await call(b.token,{op:'send',topic:'meeting-corridor',text:'private'});
+  assert.equal((await pulse(b)).status,200);
+  assert.deepEqual((await read()).online,[posted.speaker]);
+  await db.exec('reset role');
+  await db.query("update prestige_account.sessions set active_until=now()-interval '1 second' where id=$1",[a.id]);
+  await db.exec('set role service_role');
+  assert.deepEqual((await read()).online,[]);
+  await pulse(a);
+  assert.deepEqual((await read()).online,[posted.speaker]);
+  await call(a.token,{},'logout');
+  assert.deepEqual((await read()).online,[]);
+  assert.equal((await pulse(a)).status,401);
+  await db.exec('set role anon');
+  await assert.rejects(db.query("select public.prestige_presence('{}')"),/permission denied/);
 });

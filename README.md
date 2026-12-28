@@ -184,6 +184,14 @@ remove existing reactions but cannot add new ones. Apply
 `supabase/migrations/202612280009_door_reactions.sql` after the co-owner
 badge migration and deploy the updated accounts function.
 
+Door shows a green dot for recent topic participants active on any visible
+Prestige page. Signed-in pages check in about every 20 seconds until five
+minutes of inactivity. A gray ring means offline or unknown. Each session
+expires from the online list 45 seconds after its last check-in. Another
+active session keeps that player online. Apply
+`supabase/migrations/202612280010_door_presence.sql` after reactions and
+deploy the accounts function before publishing the pages.
+
 The owner's **•••** menu also contains Reject and Ban. Both block
 that ID across sessions and hide its posts in both topics. A ban cannot
 be downgraded by rejecting the same account.

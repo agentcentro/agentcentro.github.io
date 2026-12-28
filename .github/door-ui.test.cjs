@@ -21,7 +21,8 @@ async function openDoor(t,status) {
   const requests=[];
   let seq=0;
   function speak(topic,username,status,text) {
-    messages[topic].push({username,status,text,seq:++seq,sent:new Date().toISOString()});
+    const speaker=username===user.username ? 'self' : undefined;
+    messages[topic].push({username,speaker,status,text,seq:++seq,sent:new Date().toISOString()});
   }
   w.session=async()=>server.status ? user : undefined;
   w.accountApi='/api/accounts';
@@ -37,7 +38,7 @@ async function openDoor(t,status) {
       return Response.json({code:'approval_required'},{status:403});
     }
     assert.ok([general,meeting].includes(topic));
-    const player={username:user.username,status:server.status};
+    const player={username:user.username,status:server.status,speaker:'self',online:server.online};
     if(op==='send' && server.pause) return Response.json({retryAfter:server.pause},{status:429});
     if(op==='send') {
       speak(topic,player.username,player.status,text);
@@ -256,4 +257,47 @@ test('Repeated posts leave the unsent draft intact during a server pause',async 
   assert.match(find('#repeat-notice').textContent,/10s/);
   await refresh();
   assert.equal(find('#door-send').disabled,true);
+});
+
+test('Presence switches without a new post and fails offline',async t=>{
+  const {find,server,w,refresh}=await openDoor(t,'Approved');
+  const dot=find('#participants-list .avatar');
+  assert.equal(dot.title,'Offline');
+  server.online=['self'];
+  await refresh();
+  assert.equal(dot.title,'Online');
+  assert.equal(find('#door-user .avatar').dataset.online,'true');
+  w.dispatchEvent(new w.Event('offline'));
+  assert.equal(dot.title,'Offline');
+  server.online=undefined;
+  await refresh();
+  assert.equal(dot.dataset.online,'false');
+});
+
+test('Only visible active pages send presence and activity resumes after idle',async t=>{
+  const {window:w}=new JSDOM('',{runScripts:'outside-only',pretendToBeVisual:true});
+  t.after(()=>w.close());
+  let time=0,user,interval,hidden=false;
+  const hits=[];
+  w.Date.now=()=>time;
+  w.setInterval=fn=>{interval=fn;};
+  Object.defineProperty(w.document,'hidden',{get:()=>hidden});
+  w.session=async()=>user;
+  w.accountHeaders=token=>({'X-Account-Session':token});
+  w.accountApi='/api/accounts';
+  w.fetch=async (url,opts)=>hits.push([url,opts.headers['X-Account-Session']]);
+  w.eval(fs.readFileSync('presence.js','utf8'));
+  await tick();
+  assert.equal(hits.length,0);
+  user={token:'verified',expires:999999};
+  time=20000;await interval();
+  assert.deepEqual(hits,[['/api/accounts/presence','verified']]);
+  hidden=true;time=40000;await interval();
+  assert.equal(hits.length,1);
+  hidden=false;w.document.dispatchEvent(new w.Event('visibilitychange'));await tick();
+  assert.equal(hits.length,2);
+  time=350000;await interval();
+  assert.equal(hits.length,2);
+  w.document.dispatchEvent(new w.Event('pointerdown'));await tick();
+  assert.equal(hits.length,3);
 });
