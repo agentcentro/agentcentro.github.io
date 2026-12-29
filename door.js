@@ -95,7 +95,7 @@
   let topic = 'general';
   let token, request, timer, snapshot, player, historyData;
   const alerts = window.createDoorNotifications(scheduleRead);
-  const voice = window.createDoorVoice();
+  const voice = window.createDoorVoice(avatar);
   function scheduleRead() {
     clearTimeout(timer);
     if (request || (document.hidden && !alerts.enabled())) return;
@@ -557,7 +557,7 @@
       profile.hidden = false;
     }
     player = {specialRole:data.specialRole,isOwner:data.isOwner,isCoOwner:data.isCoOwner,muted:data.muted,username:data.username,status:data.status,profileId:data.profileId,speaker:data.speaker};
-    voice.access(player,topic,token);
+    voice.access(player,topic,token,data.participants,profiles);
     if (player.status!=='Approved') {
       drafts.delete('meeting-corridor');
       attachments.delete('meeting-corridor');
@@ -802,7 +802,7 @@
   window.addEventListener('focus',()=>update());
   window.addEventListener('offline',()=>showPresence([]));
   window.addEventListener('online',()=>update());
-  window.addEventListener('pagehide',reset);
+  window.addEventListener('pagehide',event=>{ if (!event.persisted) reset(); });
   window.addEventListener('pageshow',event=>{ if (event.persisted) update(); });
   document.addEventListener('visibilitychange',()=>{
     if (document.hidden) scheduleRead();

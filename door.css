@@ -118,7 +118,18 @@ small { font-size: 13px; color: var(--muted); font-weight: 500; }
 #voice-panel > svg { color: #c7afff; }
 .voice-info { flex: 1 1 185px; min-width: 0; }
 .voice-info small { display: block; overflow-wrap: anywhere; }
-#voice-members { color: #e2dcfa; max-height: 56px; overflow: auto; }
+#voice-roster, #voice-members { list-style:none; margin:0; padding:0; }
+#voice-roster { padding-left:22px; }
+#voice-members { display:flex; gap:8px; overflow:auto; max-height:54px; }
+.voice-person { display:flex; gap:9px; align-items:center; padding:6px; min-width:0; color:#d6cfe9; font-size:13px; }
+.voice-person .avatar { width:28px; height:28px; transition:box-shadow .12s; }
+.voice-person span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.voice-person em { color:#a79bbb; font:500 10px system-ui; margin-left:auto; }
+.voice-person[data-speaking=true] { color:#74f5af; }
+.voice-person[data-speaking=true] .avatar { box-shadow:0 0 0 2.5px #4dea95,0 0 12px #28df8070; }
+#voice-members .voice-person { flex:none; max-width:145px; font-size:12px; gap:6px; }
+#voice-members .avatar { width:23px; height:23px; }
+#voice-members em { display:none; }
 .voice-actions { flex-wrap: wrap; gap: 6px; }
 .voice-actions button { padding: 9px 12px; border-radius: 8px; background: #493874; font-weight: 600; }
 #voice-join { background: #7241d6; }
