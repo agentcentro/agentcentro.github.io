@@ -116,6 +116,11 @@ level.addEventListener('keydown', event => {
 
 application.addEventListener('submit', event => {
   event.preventDefault();
+  usernameInput.value = usernameInput.value.trim().replace(/^@/,'');
+  if (!/^[a-zA-Z0-9_]{1,30}$/.test(usernameInput.value)) {
+    editUsername('Enter your Roblox username, not your display name or a profile link.');
+    return;
+  }
   if (!level.value) {
     levelError.hidden = false;
     level.setAttribute('aria-invalid', 'true');
@@ -179,49 +184,65 @@ async function loadHeadshot(id) {
 
 avatar.addEventListener('error', () => { avatar.hidden = true; });
 
+async function lookupRoblox(username) {
+  let limited = false;
+  for (const backup of [false,true]) {
+    if (backup) lookupStatus.textContent = 'Trying the backup Roblox lookup…';
+    try {
+      const response = await fetch(backup ? 'https://users.roproxy.com/v1/usernames/users' : accountApi+'/roblox', {
+        method:'POST',credentials:'omit',referrerPolicy:'no-referrer',
+        headers:backup ? {} : {'Content-Type':'application/json'},
+        body:JSON.stringify(backup ? {usernames:[username],excludeBannedUsers:false} : {username}),
+        signal:AbortSignal.timeout(backup ? 5500 : 6500)
+      });
+      if (response.status===429) limited = true;
+      if (!response.ok) continue;
+      const {data} = await response.json();
+      if (!Array.isArray(data)) continue;
+      if (!data.length) return null;
+      const [user] = data;
+      if (Number.isSafeInteger(user?.id) && user.id>0 &&
+          user.name?.toLowerCase()===username.toLowerCase()) return user;
+    } catch { /* A network error or invalid response can still use the backup. */ }
+  }
+  throw Error(limited ? 'Too many profile checks. Wait a minute, then select Confirm again.'
+    : 'Both profile checks failed. Your answers are still here. Check your connection and select Confirm again.');
+}
+
 terms.addEventListener('submit', async event => {
   event.preventDefault();
   if (confirmTerms.disabled) return;
   confirmTerms.disabled = true;
   lookupStatus.textContent = 'Checking Roblox username…';
   const username = usernameInput.value.trim();
+  let user;
   try {
-    const response = await fetch('https://users.roproxy.com/v1/usernames/users', {
-      method: 'POST',
-      // A string body uses text/plain so this public lookup needs no CORS preflight.
-      body: JSON.stringify({usernames: [username], excludeBannedUsers: false}),
-      signal: AbortSignal.timeout(12000)
-    });
-    if (!response.ok) throw new Error('Lookup unavailable');
-    const {data} = await response.json();
-    if (!Array.isArray(data)) throw new Error('Invalid lookup response');
-    if (!data.length) {
-      editUsername(`The Roblox user “${username}” doesn’t exist. Check the username and try again.`);
-      return;
-    }
-    const [user] = data;
-    if (!Number.isSafeInteger(user.id) || user.name.toLowerCase() !== username.toLowerCase()) {
-      throw new Error('Unexpected profile');
-    }
-    document.querySelector('#profile-display').textContent = user.displayName || user.name;
-    document.querySelector('#profile-name').textContent = '@' + user.name;
-    document.querySelector('#profile-link').href = `https://www.roblox.com/users/${user.id}/profile`;
-    avatar.hidden = true;
-    profile.dataset.username = user.name;
-    avatar.removeAttribute('src');
-    profile.dataset.id = String(user.id);
-    terms.hidden = true;
-    profile.hidden = false;
-    steps[2].removeAttribute('aria-current');
-    steps[3].setAttribute('aria-current', 'step');
-    joinTitle.textContent = 'Is this you?';
-    joinTitle.focus();
-    loadHeadshot(user.id);
-  } catch {
-    lookupStatus.textContent = 'We couldn’t check Roblox right now. Select Confirm to try again.';
+    user = await lookupRoblox(username);
+  } catch (error) {
+    lookupStatus.textContent = error.message;
+    return;
   } finally {
     confirmTerms.disabled = false;
   }
+  lookupStatus.textContent = '';
+  if (!user) {
+    editUsername(`No Roblox profile found for “${username}”. Check your username, not your display name.`);
+    return;
+  }
+  document.querySelector('#profile-display').textContent = user.displayName || user.name;
+  document.querySelector('#profile-name').textContent = '@' + user.name;
+  document.querySelector('#profile-link').href = `https://www.roblox.com/users/${user.id}/profile`;
+  avatar.hidden = true;
+  profile.dataset.username = user.name;
+  avatar.removeAttribute('src');
+  profile.dataset.id = String(user.id);
+  terms.hidden = true;
+  profile.hidden = false;
+  steps[2].removeAttribute('aria-current');
+  steps[3].setAttribute('aria-current', 'step');
+  joinTitle.textContent = 'Is this you?';
+  joinTitle.focus();
+  loadHeadshot(user.id);
 });
 
 // Public form access key for f3llencentroscape@gmail.com.

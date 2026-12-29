@@ -15,13 +15,13 @@ const imageBodyLimit = 204*1024;
 const profileId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 // Check the actual byte count even when the browser doesn't send Content-Length.
-async function doorBody(req) {
+async function doorBody(req,maxBytes=imageBodyLimit) {
   let size=0;
   const decoder=new TextDecoder('utf-8',{fatal:true});
   let json='';
   for await (const chunk of req.body) {
     size+=chunk.length;
-    if (size>imageBodyLimit) return null;
+    if (size>maxBytes) return null;
     json+=decoder.decode(chunk,{stream:true});
   }
   const data=JSON.parse(json+decoder.decode());
@@ -95,16 +95,42 @@ function applicationId() {
   return id;
 }
 
+// Only public profile fields are needed before signup. Never forward account headers.
+export async function robloxLookup(username,request=fetch) {
+  if (typeof username!=='string' || !/^[A-Za-z0-9_]{1,30}$/.test(username)) return reply(400);
+  try {
+    const response=await request('https://users.roblox.com/v1/usernames/users',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({usernames:[username],excludeBannedUsers:false}),
+      signal:AbortSignal.timeout(4500),redirect:'error'
+    });
+    if (!response.ok) return reply(response.status===429 ? 429 : 502);
+    const {data}=await response.json();
+    if (!Array.isArray(data)) return reply(502);
+    if (!data.length) return reply(200,{data:[]});
+    const user=data[0];
+    if (!Number.isSafeInteger(user?.id) || user.id<=0 ||
+        user.name?.toLowerCase()!==username.toLowerCase()) return reply(502);
+    return reply(200,{data:[{id:user.id,name:user.name,
+      displayName:typeof user.displayName==='string' ? user.displayName : user.name}]});
+  } catch { return reply(502); }
+}
+
 export function accountHandler(secret,rpc,roster) {
   const mac = value=>createHmac('sha256',secret).update(value).digest('hex');
   return async req=>{
     if (req.method==='OPTIONS') return new Response(null,{headers});
     try {
       const action = new URL(req.url).pathname.split('/').pop();
-      if (!['login','register','logout','door','presence','session','redeem','password','clan','decisions'].includes(action)) return reply(404);
+      if (!['login','register','logout','door','presence','session','redeem','password','clan','decisions','roblox'].includes(action)) return reply(404);
       if (req.method!=='POST') return reply(405);
       if (Number(req.headers.get('content-length'))>(action==='door'?imageBodyLimit:4000)) return reply(413);
       const q = {action};
+      if (action==='roblox') {
+        let data;
+        try { data=(await doorBody(req,256))?.data; } catch { return reply(400); }
+        return robloxLookup(data?.username);
+      }
       if (action==='decisions') {
         const result=await rpc(q);
         return reply(result.status,result.data);

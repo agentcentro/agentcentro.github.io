@@ -135,7 +135,7 @@ function openAccounts(file, getMembers = roster) {
         const account = key && getSession.get(digest(key),Date.now());
         return account ? reply(200,{...account,hasPassword:Boolean(account.hasPassword)}) : reply(401);
       }
-      if (['/api/accounts/register','/api/accounts/login','/api/accounts/password'].includes(req.url)) {
+      if (['/api/accounts/register','/api/accounts/login','/api/accounts/password','/api/accounts/roblox'].includes(req.url)) {
         if (req.method !== 'POST' || req.headers['content-type'] !== 'application/json') return reply(400);
         if (!(Number(req.headers['content-length']) <= 4000)) return reply(413);
         let body = '';
@@ -143,6 +143,11 @@ function openAccounts(file, getMembers = roster) {
         for await (const chunk of req) body += chunk;
         let data;
         try { data = JSON.parse(body); } catch { return reply(400); }
+        if (req.url.endsWith('/roblox')) {
+          const {robloxLookup}=await import('./supabase/functions/accounts/handler.mjs');
+          const result=await robloxLookup(data?.username);
+          return reply(result.status,await result.json());
+        }
         if (req.url.endsWith('/register')) {
           if (typeof data?.username !== 'string' || !/^[a-zA-Z0-9_]{1,30}$/.test(data.username)) return reply(400);
           registrations = registrations.filter(time => time > Date.now()-60000);
