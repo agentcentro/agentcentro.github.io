@@ -74,21 +74,21 @@ the workflow refuses the duplicate.
 Deploy the API below before publishing the Join page. GitHub Pages alone
 cannot register accounts or verify PINs. Join creates an account, signs the
 applicant in for 30 days, and shows a private four-character PIN once.
-Choose **Create password** on Join or Account in the same browser to set
-an optional 15–128 character password. No invitation or PIN entry is needed
-while signed in. Sign out on Account before switching browsers or devices.
-Password creation keeps the current session and cancels unused sign-in
-links for that ID. Both the PIN and the password then work with the ID.
-The original browser keeps
-the encrypted application draft. Existing password-based receipts still
-work locally to open application drafts. They do not authenticate to Supabase.
+To add a browser, enter the Roblox username on Account and choose Verify.
+If more than one record matches, enter the Prestige ID too. Keep a signed-in
+Prestige page open. Compare the six digits on both screens and choose Yes
+only for the request you recognize. The first answer wins. Requests expire
+after five minutes and can only be redeemed by the requesting browser once.
 
-Apply `supabase/migrations/202612280012_single_session.sql` after the Guest
-role in one transaction. It keeps the oldest unexpired login per account.
-Tabs on the same origin and browser profile share the session. New PIN,
-password and invite sign-ins return HTTP 423 while a session exists. Closing
-tabs, going offline or clearing browser storage does not release it. If the
-original browser is lost, the login expires 30 days after sign-in.
+No blocks requests from that browser for that account for 72 hours. This
+identifier lives in browser storage. Clearing site data or using another
+browser creates a different identifier. Open pages check for alerts every
+ten seconds. Background browsers may suspend checks. PIN recovery works
+when no session is active. Sign-out only ends the current session.
+
+For an existing project with the single-session and role migrations already
+applied, run only 202612290001_login_approval.sql and redeploy accounts.
+Do not replay 202612280012_single_session.sql on a live database.
 
 ### Connecting older accounts
 
@@ -123,11 +123,7 @@ disabled for the custom PIN endpoints. Set accountApi in accounts.js to
 https://PROJECT_REF.supabase.co/functions/v1/accounts before publishing.
 Keep all private keys on the server.
 
-For password support, apply the migrations in order through
-`202612270005_passwords.sql` and deploy the accounts function before
-publishing the Account page. Keep ACCOUNT_SECRET stable. The password
-verifier uses PBKDF2-SHA256 with 600,000 iterations and an account-specific
-salt derived from that secret. PIN and password failures share a cooldown.
+Keep ACCOUNT_SECRET stable across deployments.
 
 For clan controls, apply `202612280001_clan.sql` after the password migration.
 Deploy the accounts function before publishing the site and approval workflow.

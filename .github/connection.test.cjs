@@ -11,7 +11,6 @@ const tick = () => new Promise(resolve=>setImmediate(resolve));
 // Account, Join and Door share the current login but load their own scripts.
 function browser(t, initial, {blocked=false}={}) {
   let saved = initial;
-  let createdPassword;
   const calls = [];
   async function page(name,prepare,fragment='') {
     const dom = new JSDOM(fs.readFileSync(name+'.html','utf8'),{
@@ -37,17 +36,11 @@ function browser(t, initial, {blocked=false}={}) {
       }
       if (action==='login') {
         const body = JSON.parse(options.body);
-        if (body.id===player.id && (body.pin==='1a2b' || (createdPassword && body.password===createdPassword))) {
+        if (body.id===player.id && body.pin==='1a2b') {
           return Response.json({...connected,receiptSecret:'new server secret'});
         }
       } else if (new Headers(options.headers).get('x-account-session')===connected.token) {
-        if (action==='session') return Response.json({...player,expires:connected.expires,hasPassword:!!createdPassword});
-        if (action==='password') {
-          const body=JSON.parse(options.body);
-          assert.equal(body.id,player.id);
-          createdPassword=body.password;
-          return Response.json({hasPassword:true});
-        }
+        if (action==='session') return Response.json({...player,expires:connected.expires});
         if (action==='door') return Response.json({...player,topic:JSON.parse(options.body).topic,messages:[],status:'Approved'});
       }
       return new Response(null,{status:401});
@@ -113,42 +106,14 @@ test('A saved Supabase login opens Account and Door without a second PIN',async 
   assert.ok(!b.calls.includes('login'));
 });
 
-test('A returning applicant can create a password without a PIN or private link and use it after sign-out',async t=>{
+test('Join and Account no longer offer password setup',async t=>{
   const b=browser(t,connected);
   const join=await b.page('join');
-  assert.ok(join('a[href="/door"]'));
-  assert.equal(join('dialog#door'),null);
-  assert.equal(join('#join-finished').hidden,false);
-  assert.equal(join('#setup-password').hidden,false);
-  const setupLink=join('#setup-password');
-  assert.equal(setupLink.getAttribute('href'),'/account#create-password');
-  const account=await b.page('account',null,setupLink.hash);
-  assert.equal(account('#login').hidden,true);
-  assert.equal(account('#clan-admin').hidden,true);
-  assert.equal(account('#create-password').hidden,false);
-  const pw='Travel through snowy Mountains 🌲';
-  account('#new-password').value=pw;
-  account('#confirm-password').value='some other entry';
-  await account('#create-password').onsubmit({preventDefault(){}});
-  assert.match(account('#password-status').textContent,/match/);
-  assert.ok(!b.calls.includes('password'));
-  account('#confirm-password').value=pw;
-  await account('#create-password').onsubmit({preventDefault(){}});
-  assert.equal(account('#password-status').dataset.state,'saved');
-  assert.equal(account('#create-password').hidden,true);
-  assert.equal(account('#new-password').value,'');
-  assert.ok(!JSON.stringify(b.current()).includes(pw));
-  assert.equal((await b.page('join'))('#setup-password').hidden,true);
-  assert.ok(!b.calls.includes('login') && !b.calls.includes('redeem'));
-  const next=await b.page('account',async()=>undefined);
-  assert.equal(next('#create-password').hidden,true);
-  next('#member-id').value=player.id;
-  next('#member-password').value=pw;
-  await next('#login').onsubmit({preventDefault(){}});
-  assert.equal(next('#details').hidden,false);
-  assert.equal(next('#create-password').hidden,true);
-  assert.equal(next('#member-password').value,'');
-  assert.equal((await b.page('door'))('#door-controls').hidden,false);
+  assert.equal(join('#setup-password'),null);
+  const account=await b.page('account');
+  assert.equal(account('#create-password'),null);
+  assert.equal(account('#verify-form').hidden,true);
+  assert.equal(b.current().token,connected.token);
 });
 
 test('An old receipt links with a verified PIN and keeps the application key',async t=>{
@@ -219,7 +184,7 @@ test('No stored login leaves Account and Door signed out',async t=>{
   const b = browser(t);
   const account = await b.page('account');
   assert.equal(account('#details').hidden,true);
-  assert.equal(account('#login').hidden,false);
+  assert.equal(account('#verify-form').hidden,false);
   const chat = await b.page('door');
   assert.equal(chat('#door-login').hidden,false);
   assert.equal(chat('#door-controls').hidden,true);
@@ -237,7 +202,7 @@ for (const [reason,credentials] of [
     const b = browser(t,credentials);
     const account = await b.page('account');
     assert.equal(account('#details').hidden,true);
-    assert.equal(account('#login').hidden,false);
+    assert.equal(account('#verify-form').hidden,false);
     const chat = await b.page('door');
     assert.equal(chat('#door-controls').hidden,true);
     assert.equal(chat('#door-login').hidden,false);
@@ -257,4 +222,56 @@ test('A 403 blocks access on every visit without falling back to another identit
     assert.equal(b.current(),connected);
   }
   assert.deepEqual(b.calls,['door','door']);
+});
+
+test('Verify shows a matching code and receives a separate session without logging out the approver',async t=>{
+  const current=browser(t,connected);
+  const account=await current.page('account');
+  const original=account('#details').ownerDocument.defaultView;
+  const fresh=browser(t);
+  const signin=await fresh.page('account');
+  const next=signin('#verify-form').ownerDocument.defaultView;
+  const expires=new Date(Date.now()+300000).toISOString();
+  const challenge={code:'123456',ticket:'new',expires};
+  let pending=false,approved=false,check;
+  for(const w of [original,next]){
+    const fallback=w.fetch;
+    w.fetch=async(url,options)=>{
+      if(w===next && url.endsWith('/session') && options.headers['X-Account-Session']==='b'.repeat(43)) return Response.json(player);
+      if(!url.endsWith('/verify')) return fallback(url,options);
+      const data=JSON.parse(options.body);
+      if(data.op==='start'){
+        assert.equal(data.username,player.username);
+        pending=true;
+        return Response.json(challenge);
+      }
+      if(data.op==='inbox')return Response.json(pending?{code:challenge.code,request:'request',expires}:{});
+      if(data.op==='answer'){
+        assert.equal(data.request,'request');
+        assert.equal(options.headers['X-Account-Session'],connected.token);
+        approved=data.allow;
+        return Response.json({});
+      }
+      assert.equal(data.ticket,challenge.ticket);
+      return approved?Response.json({...connected,token:'b'.repeat(43)}):Response.json(null,{status:202});
+    };
+  }
+  next.setTimeout=fn=>{check=fn;return 1;};
+  signin('#login-name').value=player.username;
+  await signin('#verify-form').onsubmit({preventDefault(){}});
+  assert.equal(signin('#match').textContent,challenge.code);
+  original.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
+  original.eval(fs.readFileSync('presence.js','utf8'));
+  original.dispatchEvent(new original.Event('pageshow'));
+  await tick();
+  const dialog=account('dialog[open]');
+  assert.match(dialog.textContent,/Login detected/);
+  assert.equal(dialog.querySelector('strong').textContent,challenge.code);
+  await dialog.querySelectorAll('button')[1].onclick();
+  assert.equal(approved,true);
+  await check();
+  assert.equal(fresh.current().token,'b'.repeat(43));
+  assert.equal(signin('#details').hidden,false);
+  assert.equal(current.current().token,connected.token);
+  assert.ok(!current.calls.includes('logout'));
 });

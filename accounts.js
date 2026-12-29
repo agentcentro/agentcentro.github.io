@@ -219,32 +219,50 @@ async function pinRequest(action,data,headers={}) {
   }).catch(()=>null);
   if (response?.status === 429) throw Error('Too many attempts. Please wait before trying again.');
   if (response?.status === 423) {
-    const error = Error('This account is already signed in. Sign out in the original browser first, or wait for its 30-day session to expire.');
+    const error = Error('This account has a signed-in device. Use Verify to request approval.');
     error.code = 'session_active';
     throw error;
   }
+  if (action==='login' && response?.status===403) throw Error('Login denied. Try again after three days.');
   if (action==='register' && response?.status===403) throw Error('This Roblox username is banned from the clan.');
   if (action==='redeem') {
     if (response?.status === 409) throw Error('This link belongs to another player. Open it in their browser or sign out first.');
     if ([400,401].includes(response?.status)) throw Error('This link has expired or was already used. Sign in with your saved PIN.');
   }
-  if (action==='password') {
-    if (response?.status===401) throw Error('Your session ended. Sign in again to create a password.');
-    if (response?.status===409) throw Error('This account already has a password.');
-    if (response?.status===400) throw Error('Choose a password with 15 to 128 characters.');
-  }
   if (action==='login' && response?.status===400) throw Error('Enter the full Prestige ID, including the three dashes.');
-  if (response?.status === 401) throw Error('Check your Prestige ID and password or PIN.');
+  if (response?.status === 401) throw Error('Check your Prestige ID and PIN.');
   if (!response?.ok) throw Error('Prestige account service unavailable. Please try again later.');
   return response.json();
 }
 
-async function createAccountPassword(password,id) {
-  const saved=await session('get');
-  if (!saved?.token || saved.id!==id || saved.expires<=Date.now()) {
-    throw Error('Your session changed. Reload this page before creating a password.');
+function verificationDevice() {
+  const key='prestige.verification.device';
+  let device=localStorage.getItem(key);
+  if (!/^[a-f0-9]{64}$/.test(device)) {
+    device=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
+    localStorage.setItem(key,device);
   }
-  return pinRequest('password',{id,password},accountHeaders(saved.token,id));
+  return device;
+}
+
+async function verifyRequest(data,user) {
+  const response=await fetch(accountApi+'/verify',{
+    method:'POST',headers:{'Content-Type':'application/json',...(user?accountHeaders(user.token,user.id):{})},
+    body:JSON.stringify(user?{...data,id:user.id}:{...data,device:verificationDevice()}),
+    signal:AbortSignal.timeout(10000)
+  });
+  if (response.status===202) return null;
+  if (!response.ok) {
+    const messages={
+      403:'Login denied. This browser must wait three days before requesting access to this account again.',
+      404:'Check your username. If no device is signed in, use your recovery PIN.',
+      409:'Enter your Prestige ID to select the right account.',
+      410:'This request expired or was already answered.',
+      429:'A request is already active or too many attempts were made. Try again in five minutes.'
+    };
+    throw Object.assign(Error(messages[response.status] || 'Could not verify this request.'),{status:response.status});
+  }
+  return response.json();
 }
 
 async function releaseSession(user) {
@@ -256,11 +274,7 @@ async function releaseSession(user) {
 }
 
 async function saveLogin(user) {
-  const previous = await session('get').catch(()=>null);
   try {
-    if (previous?.token && previous.token!==user.token && previous.expires>Date.now()) {
-      await releaseSession(previous);
-    }
     await session('put',user);
   } catch (error) {
     // A failed storage write must not reserve a browser slot for 30 days.
@@ -293,24 +307,9 @@ async function joinWithPin(application) {
 }
 
 async function signInWithPin(id,value) {
-  const pin = value.trim().toLowerCase();
-  const isPin = value.length<15 && /^(?:[0-9][a-z]){2}$/.test(pin);
-  try {
-    if (!isPin) {
-      const length = [...value.normalize('NFC')].length;
-      if (length<15 || length>128 || !value.trim()) throw Error('Enter your password or the four-character PIN from signup.');
-    }
-    const user = await pinRequest('login',isPin ? {id,pin} : {id,password:value});
-    return accountSession(user);
-  } catch (error) {
-    if (error.code==='session_active') throw error;
-    // Old drafts can still open offline, without creating a server session.
-    if (!isPin && value.length>=12 && localStorage.getItem(receiptKey(id))) {
-      const receipt=await unlockReceipt(id,value).catch(()=>null);
-      if (receipt) return receipt;
-    }
-    throw error;
-  }
+  const pin=value.trim().toLowerCase();
+  if (!/^(?:[0-9][a-z]){2}$/.test(pin)) throw Error('Enter the four-character PIN from signup.');
+  return accountSession(await pinRequest('login',{id,pin,device:verificationDevice()}));
 }
 
 async function accountSession(user) {

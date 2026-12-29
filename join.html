@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="style.css?v=door2">
   <script>if (location.hash === '#door') location.replace('/door');</script>
   <script src="/clean-url.js" defer></script>
-  <script src="/presence.js?v=1" defer></script>
+  <script src="/presence.js?v=approval1" defer></script>
 </head>
 <body class="join-page">
   <header class="site-header">
@@ -124,7 +124,7 @@
           <img id="profile-avatar" width="76" height="76" alt="" hidden>
           <span><strong id="profile-display"></strong><span id="profile-name"></span></span>
         </a>
-        <p id="new-warning">Submitting signs you in on this device. Save the private PIN shown on the next screen to sign in elsewhere.</p>
+        <p id="new-warning">Submitting signs you in on this device. Save your recovery PIN in case all your sessions end.</p>
         <p id="register-error" role="alert"></p>
         <div class="join-actions">
           <button id="profile-yes" class="button secondary large" type="submit">Yes, submit</button>
@@ -138,7 +138,7 @@
         <div id="pin-panel" hidden>
           <p>Your private PIN</p>
           <code id="application-pin"></code>
-          <p><strong>Never share your PIN, even with clan staff.</strong> It’s shown only once. Save it with your ID. Sign out before switching devices or browsers.</p>
+          <p><strong>Never share your PIN, even with clan staff.</strong> It’s shown only once. Save it with your ID. To add a device, approve its login from one already signed in.</p>
           <p id="signin-status" role="status"></p>
         </div>
         <p id="submission-status" role="status"></p>
@@ -149,12 +149,11 @@
         </div>
         <div class="join-actions">
           <a class="button secondary large" href="/account">Sign In</a>
-          <a class="button secondary large" id="setup-password" href="/account#create-password" hidden>Create password</a>
         </div>
       </div>
     </div>
   </main>
-  <script src="accounts.js?v=single1"></script>
-  <script src="join.js?v=lookup1"></script>
+  <script src="accounts.js?v=approval1"></script>
+  <script src="join.js?v=approval1"></script>
 </body>
 </html>

@@ -1,16 +1,12 @@
 'use strict';
 const {createServer} = require('node:http');
 const {DatabaseSync} = require('node:sqlite');
-const {randomBytes,randomInt,createHash,createHmac,timingSafeEqual,pbkdf2} = require('node:crypto');
-const {promisify} = require('node:util');
+const {randomBytes,randomInt,createHash,createHmac,timingSafeEqual,randomUUID} = require('node:crypto');
 const {readFileSync,writeFileSync,existsSync} = require('node:fs');
 const path = require('node:path');
 
 const read = file => readFileSync(path.join(__dirname,file),'utf8');
 const digest = key => createHash('sha256').update(key).digest('hex');
-const derive = promisify(pbkdf2);
-const passwordVerifier = (password,salt) => derive(password,salt,600000,32,'sha256');
-
 // Serve only the public files needed to sign in locally.
 function servePage(req,res) {
   let file = req.url.split('?')[0].slice(1) || 'index';
@@ -58,21 +54,16 @@ function openAccounts(file, getMembers = roster) {
     CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, username TEXT, verifier BLOB,
       failures INTEGER DEFAULT 0, retry INTEGER DEFAULT 0);
     CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, id TEXT, expires INTEGER);
-    CREATE TABLE IF NOT EXISTS passwords (id TEXT PRIMARY KEY REFERENCES accounts(id),
-      salt BLOB NOT NULL, verifier BLOB NOT NULL);
-    BEGIN IMMEDIATE;
-    DELETE FROM sessions WHERE expires<=unixepoch()*1000;
-    DELETE FROM sessions WHERE rowid IN (
-      SELECT rowid FROM (SELECT rowid,row_number() OVER (PARTITION BY id ORDER BY expires,rowid) AS n FROM sessions)
-      WHERE n>1
+    DROP INDEX IF EXISTS one_session_per_player;
+    CREATE INDEX IF NOT EXISTS player_sessions ON sessions(id,expires);
+    CREATE TABLE IF NOT EXISTS login_requests (
+      request TEXT PRIMARY KEY, id TEXT, device TEXT, ticket TEXT UNIQUE, code TEXT,
+      expires INTEGER, state TEXT DEFAULT 'pending', blocked INTEGER DEFAULT 0
     );
-    CREATE UNIQUE INDEX IF NOT EXISTS one_session_per_player ON sessions(id);
-    COMMIT;
   `);
   function setPin(id,username) {
     const pair = () => randomInt(10) + String.fromCharCode(97 + randomInt(26));
     const pin = pair() + pair();
-    db.prepare('DELETE FROM sessions WHERE id=?').run(id);
     db.prepare(`INSERT INTO accounts(id,username,verifier) VALUES(?,?,?)
       ON CONFLICT(id) DO UPDATE SET username=excluded.username,verifier=excluded.verifier,failures=0,retry=0`)
       .run(id,username,mac('pin:'+id+':'+pin));
@@ -87,38 +78,54 @@ function openAccounts(file, getMembers = roster) {
     const token = randomBytes(32).toString('base64url');
     db.prepare('DELETE FROM sessions WHERE expires<=?').run(Date.now());
     const expires = Date.now()+30*86400000;
-    if (!db.prepare('INSERT INTO sessions VALUES(?,?,?) ON CONFLICT(id) DO NOTHING').run(digest(token),id,expires).changes) return null;
+    db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(digest(token),id,expires);
     return {id,username,token,expires,receiptSecret:mac('receipt:'+id).toString('hex')};
   }
-  const getSession = db.prepare(`SELECT a.id,a.username,s.expires,p.id IS NOT NULL AS hasPassword
-    FROM sessions s JOIN accounts a ON a.id=s.id LEFT JOIN passwords p ON p.id=a.id
-    WHERE s.hash=? AND s.expires>?`);
-  async function createPassword(id,password,token) {
-    if (!token) return 401;
-    const hash = digest(token);
-    const current = getSession.get(hash,Date.now());
-    if (!current || current.id!==id) return 401;
-    if (current.hasPassword) return 409;
-    const salt = randomBytes(16);
-    const verifier = await passwordVerifier(password,salt);
-    // The session may have changed while hashing. Recheck under a write lock.
+  const getSession = db.prepare('SELECT a.id,a.username,s.expires FROM sessions s JOIN accounts a ON a.id=s.id WHERE s.hash=? AND s.expires>?');
+  const active = db.prepare('SELECT 1 FROM sessions WHERE id=? AND expires>?');
+  const blocked = db.prepare('SELECT 1 FROM login_requests WHERE id=? AND device=? AND blocked>?');
+  function verify(q) {
+    const now=Date.now();
+    if(q.op==='start'){
+      const users=db.prepare('SELECT id FROM accounts WHERE username=? COLLATE NOCASE AND (? IS NULL OR id=?)').all(q.username,q.id??null,q.id??null);
+      if(users.length>1) return {status:409};
+      const id=users[0]?.id;
+      if(!id) return {status:404};
+      if(blocked.get(id,q.device,now)) return {status:403};
+      if(!active.get(id,now)) return {status:404};
+      db.prepare('DELETE FROM login_requests WHERE expires<=? AND blocked<=?').run(now,now);
+      const recent=db.prepare('SELECT device,state FROM login_requests WHERE id=? AND expires>?').all(id,now);
+      if(recent.length>=5 || recent.some(r=>r.device===q.device && ['pending','approved'].includes(r.state))) return {status:429};
+      const expires=now+300000;
+      db.prepare('INSERT INTO login_requests(request,id,device,ticket,code,expires) VALUES(?,?,?,?,?,?)').run(randomUUID(),id,q.device,q.ticket,q.code,expires);
+      return {status:200,data:{code:q.code,expires:new Date(expires).toISOString()}};
+    }
+    if(q.op==='poll'){
+      const item=db.prepare('SELECT * FROM login_requests WHERE ticket=? AND device=?').get(q.ticket,q.device);
+      if(!item || item.expires<=now || item.state==='used') return {status:410};
+      if(item.state==='denied') return {status:403};
+      if(item.state==='pending') return {status:202};
+      db.prepare("UPDATE login_requests SET state='used' WHERE request=?").run(item.request);
+      db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(q.hash,item.id,now+30*86400000);
+      return {status:200,data:db.prepare('SELECT id,username FROM accounts WHERE id=?').get(item.id)};
+    }
+    if(getSession.get(q.hash,now)?.id!==q.id) return {status:401};
+    if(q.op==='inbox'){
+      const item=db.prepare("SELECT request,code,expires FROM login_requests WHERE id=? AND state='pending' AND expires>? ORDER BY expires LIMIT 1").get(q.id,now);
+      return {status:200,data:item || {}};
+    }
+    const result=db.prepare("UPDATE login_requests SET state=?,blocked=? WHERE request=? AND id=? AND state='pending' AND expires>?")
+      .run(q.allow?'approved':'denied',q.allow?0:now+72*3600000,q.request,q.id,now);
+    return {status:result.changes?200:410,data:{}};
+  }
+  function verifyTransaction(q) {
     db.exec('BEGIN IMMEDIATE');
     try {
-      const active = getSession.get(hash,Date.now());
-      if (!active || active.id!==id || active.hasPassword) {
-        db.exec('ROLLBACK');
-        return active?.id===id ? 409 : 401;
-      }
-      db.prepare('INSERT INTO passwords VALUES(?,?,?)').run(id,salt,verifier);
-      db.prepare('DELETE FROM sessions WHERE id=? AND hash<>?').run(id,hash);
+      const result=verify(q);
       db.exec('COMMIT');
-      return 200;
-    } catch (error) {
-      db.exec('ROLLBACK');
-      throw error;
-    }
+      return result;
+    } catch(error) {db.exec('ROLLBACK');throw error;}
   }
-
   let registrations = [];
   const server = createServer(async (req,res) => {
     function reply(status,data = null) {
@@ -135,7 +142,7 @@ function openAccounts(file, getMembers = roster) {
         const account = key && getSession.get(digest(key),Date.now());
         return account ? reply(200,{...account,hasPassword:Boolean(account.hasPassword)}) : reply(401);
       }
-      if (['/api/accounts/register','/api/accounts/login','/api/accounts/password','/api/accounts/roblox'].includes(req.url)) {
+      if (['/api/accounts/register','/api/accounts/login','/api/accounts/verify','/api/accounts/roblox'].includes(req.url)) {
         if (req.method !== 'POST' || req.headers['content-type'] !== 'application/json') return reply(400);
         if (!(Number(req.headers['content-length']) <= 4000)) return reply(413);
         let body = '';
@@ -143,6 +150,11 @@ function openAccounts(file, getMembers = roster) {
         for await (const chunk of req) body += chunk;
         let data;
         try { data = JSON.parse(body); } catch { return reply(400); }
+        if (req.url.endsWith('/verify')) {
+          const {verifyLogin}=await import('./supabase/functions/accounts/handler.mjs');
+          const result=await verifyLogin(data,key,value=>value.startsWith('session:')?digest(value.slice(8)):mac(value),verifyTransaction);
+          return reply(result.status,await result.json());
+        }
         if (req.url.endsWith('/roblox')) {
           const {robloxLookup}=await import('./supabase/functions/accounts/handler.mjs');
           const result=await robloxLookup(data?.username);
@@ -163,34 +175,19 @@ function openAccounts(file, getMembers = roster) {
         }
         const {id,pin} = data || {};
         if (typeof id !== 'string') return reply(400);
-        const creating = req.url.endsWith('/password');
-        let password;
-        if (creating || data.password !== undefined) {
-          if (typeof data.password !== 'string' || pin !== undefined) return reply(400);
-          password = data.password.normalize('NFC');
-          const length = [...password].length;
-          if (!password.trim() || length<15 || length>128) return reply(creating ? 400 : 401);
-          if (creating) {
-            const status = await createPassword(id,password,req.headers['x-account-session']);
-            return reply(status,status===200 ? {hasPassword:true} : null);
-          }
-        } else if (typeof pin !== 'string' || !/^(?:[0-9][a-z]){2}$/.test(pin)) return reply(401);
-        let passwordMatches = false;
-        if (password) {
-          const stored = db.prepare('SELECT salt,verifier FROM passwords WHERE id=?').get(id);
-          const candidate = await passwordVerifier(password,stored?.salt || randomBytes(16));
-          passwordMatches = stored && timingSafeEqual(stored.verifier,candidate);
-        }
+        if(typeof pin!=='string' || !/^(?:[0-9][a-z]){2}$/.test(pin)) return reply(401);
+        if(blocked.get(id,mac('device:'+data.device),Date.now())) return reply(403);
         const user = db.prepare('SELECT * FROM accounts WHERE id=?').get(id);
         if (!user) return reply(401);
         if (user.retry > Date.now()) return reply(429);
-        if (!(password ? passwordMatches : timingSafeEqual(user.verifier,mac('pin:'+id+':'+pin)))) {
+        if (!timingSafeEqual(user.verifier,mac('pin:'+id+':'+pin))) {
           const failures = user.failures+1;
           const delay = failures < 5 ? 0 : Math.min(86400000,900000 * 2**(failures-5));
           db.prepare('UPDATE accounts SET failures=?,retry=? WHERE id=?').run(failures,Date.now()+delay,id);
           return reply(delay ? 429 : 401);
         }
         db.prepare('UPDATE accounts SET failures=0,retry=0 WHERE id=?').run(id);
+        if(active.get(id,Date.now())) return reply(423);
         const login = signIn(id,user.username);
         return login ? reply(200,login) : reply(423);
       }

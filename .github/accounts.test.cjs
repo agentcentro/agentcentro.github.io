@@ -138,10 +138,9 @@ test('a new page restores the account until explicit sign-out', async () => {
   }
   vm.runInContext(fs.readFileSync('account.js','utf8'),first.context);
   await first.find('#refresh').onclick();
-  assert.equal(first.find('#login').hidden,false);
-  first.find('#member-id').value = id;
-  first.find('#member-password').value = password;
-  await first.find('#login').onsubmit({preventDefault(){}});
+  assert.equal(first.find('#verify-form').hidden,false);
+  await first.context.session('put',await first.context.unlockReceipt(id,password));
+  await first.find('#refresh').onclick();
   assert.equal(first.find('#details').hidden,false);
   assert.equal(sessions.get('current').key.extractable,false);
   assert.deepEqual(Object.keys(sessions.get('current')),['id','key']);

@@ -538,7 +538,7 @@ test('Website presence expires by session and is limited to visible speakers',as
   await assert.rejects(db.query("select public.prestige_presence('{}')"),/permission denied/);
 });
 
-test('One session keeps the oldest valid login and blocks PIN, password and invite until logout or expiry',async t=>{
+test('Historical single-session migration blocks PIN and invite recovery until logout or expiry',async t=>{
   const {db,join,call}=await setup(t);
   await db.exec('reset role');
   for (const file of fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql') && f>'202612270003_invites.sql' && f<'202612280012').sort())
@@ -555,9 +555,9 @@ test('One session keeps the oldest valid login and blocks PIN, password and invi
   assert.equal(await check(other.token),401);
   assert.equal((await login()).status,423);
   const password='Only one browser at a time';
-  assert.equal((await call(p.token,{id,password},'password')).status,200);
-  assert.equal((await call('',{id,password},'login')).status,423);
-  assert.equal((await call('',{id,password:password+'!'},'login')).status,401);
+  assert.equal((await call(p.token,{id,password},'password')).status,404);
+  assert.equal((await call('',{id,password},'login')).status,400);
+  assert.equal((await call('',{id,password:password+'!'},'login')).status,400);
   const code=randomBytes(32).toString('base64url');
   await db.exec('reset role');
   await db.query("insert into prestige_account.invites(hash,id,expires) values($1,$2,now()+interval '1 hour')",[createHmac('sha256','test').update('invite:'+code).digest('hex'),id]);
@@ -571,7 +571,7 @@ test('One session keeps the oldest valid login and blocks PIN, password and invi
   await db.exec('reset role');
   await db.query("update prestige_account.sessions set expires=now()-interval '1 second' where id=$1",[id]);
   await db.exec('set role service_role');
-  assert.equal((await call('',{id,password},'login')).status,200);
+  assert.equal((await login()).status,200);
   assert.equal(await check(current.token),401);
   const fresh=await join('AutoLogin');
   assert.equal(await check(fresh.token),200);

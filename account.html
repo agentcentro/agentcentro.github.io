@@ -15,18 +15,13 @@
     #login { max-width: 510px; }
     #login p { margin: 4px 0; }
     #login a { color: #d5bcff; text-decoration: underline; text-underline-offset: 3px; }
-    #create-password { display: grid; gap: 12px; max-width: 510px; padding: clamp(16px,4vw,24px); margin-top: 28px;
-      background: #191429; border: 1px solid #604987; border-radius: 14px; }
-    #create-password h2 { font-size: 23px; margin: 0; letter-spacing: -.4px; }
-    #create-password p { margin: 0 0 4px; font-size: 15px; }
-    #create-password input { width: 100%; min-width: 0; background: #080711; color: white; padding: 14px;
-      border: 1px solid #ffffff35; border-radius: 10px; }
     form input:focus-visible { outline: 2px solid #c6a7ff; outline-offset: 2px; }
     form button:disabled { opacity: .65; cursor: wait; }
-    #password-status { max-width: 510px; color: #d5bcff; }
-    #password-status:empty { margin: 0; }
-    #password-status[data-state="error"] { color: #ffb6c5; }
-    #password-status[data-state="saved"] { color: #83edbd; }
+    #verify-form { display:grid; gap:12px; max-width:510px; }
+    #verify-form input { padding:14px; background:#080711; border:1px solid #ffffff35; color:white; border-radius:10px; width:100%; }
+    #match { color:#d9c5ff; font-size:32px; letter-spacing:.14em; }
+    #verify-form button:disabled { cursor:wait; }
+    #recovery-toggle { margin:18px 0; }
     #new-pin { max-width: 510px; padding: 18px 22px; margin: 20px 0; background: #191429; border: 1px solid #604987; border-radius: 14px; }
     #new-pin code { font-size: 32px; letter-spacing: .16em; }
     #new-pin p { margin: 6px 0; }
@@ -46,7 +41,7 @@
     .actions { display: flex; flex-wrap: wrap; gap: 10px; }
   </style>
   <script src="/clean-url.js" defer></script>
-  <script src="/presence.js?v=1" defer></script>
+  <script src="/presence.js?v=approval1" defer></script>
 </head>
 <body>
   <main>
@@ -60,17 +55,30 @@
         <button class="button secondary" id="hide-pin">I saved it</button>
       </div>
       <p id="notice" role="status">Opening your account…</p>
-      <button class="button secondary" id="use-pin" hidden>Use a PIN or password</button>
+      <form id="verify-form" hidden>
+        <label for="login-name">Roblox username</label>
+        <input id="login-name" maxlength="30" pattern="[A-Za-z0-9_]+" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        <label id="choose-id" hidden>Several accounts share that name. Enter your Prestige ID.
+          <input id="verify-id" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off">
+        </label>
+        <p>Keep Prestige open on a signed-in device. Approve the matching code there to sign in here.</p>
+        <output id="match" hidden></output>
+        <button class="button primary" type="submit">Verify</button>
+        <button class="button secondary" type="button" id="cancel-verify" hidden>Stop waiting</button>
+      </form>
+      <button class="button secondary" id="recovery-toggle" hidden>No signed-in devices? Use your PIN</button>
+      <button class="button secondary" id="use-pin" hidden>Use your PIN</button>
       <form id="login" method="post" hidden>
-        <p id="login-intro">Joining signs you in automatically. Only one browser can stay signed in. To switch devices, sign out in the original browser first.</p>
+        <p id="login-intro">Use your signup PIN if all your sessions have ended.</p>
         <label for="member-id">Prestige ID</label>
         <input id="member-id" autocomplete="username" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" required>
-        <label for="member-password">Password or PIN</label>
+        <label for="member-password">Recovery PIN</label>
         <input id="member-password" type="password" autocomplete="current-password" required aria-describedby="password-warning">
-        <p id="password-warning">Enter your password or the four-character PIN you received when you signed up.</p>
+        <p id="password-warning">Enter the four-character PIN from signup.</p>
         <button class="button primary">Sign In</button>
         <p>Need a Prestige ID? <a href="/join">Join the clan</a></p>
       </form>
+      <p id="join-link" hidden>New here? <a href="/join">Join the clan</a></p>
       <div id="details" hidden>
         <p><span id="username"></span><code id="identifier"></code></p>
         <dl>
@@ -86,24 +94,12 @@
           <button class="button secondary" id="logout">Sign out</button>
         </div>
         <section id="clan-admin" hidden></section>
-        <p>Sign out before switching browsers or devices. Closing this tab keeps you signed in for up to 30 days.</p>
-        <form id="create-password" method="post" aria-labelledby="create-title" hidden>
-          <h2 id="create-title">Create password</h2>
-          <p id="password-guide">Choose 15 to 128 characters. Spaces are allowed, and capitalization matters.</p>
-          <input id="password-owner" autocomplete="username" type="text" hidden readonly>
-          <label for="new-password">New password</label>
-          <input type="password" id="new-password" autocomplete="new-password" aria-describedby="password-guide password-status" required>
-          <label for="confirm-password">Confirm password</label>
-          <input type="password" id="confirm-password" autocomplete="new-password" aria-describedby="password-status" required>
-          <p>Your PIN will still work. You’ll stay signed in here.</p>
-          <button id="save-password" class="button primary" type="submit">Create password</button>
-        </form>
-        <p id="password-status" role="status" aria-live="polite"></p>
+        <p>You can approve another device here. Signing out only ends this browser’s session.</p>
       </div>
     </section>
   </main>
-  <script src="accounts.js?v=single1"></script>
+  <script src="accounts.js?v=approval1"></script>
   <script src="clan-admin.js?v=roles1"></script>
-  <script src="account.js?v=single1"></script>
+  <script src="account.js?v=approval1"></script>
 </body>
 </html>

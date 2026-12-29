@@ -404,6 +404,8 @@ test('Existing permission uses worker alerts without replaying room history',asy
   const alerts=[];
   const {w,find,speak,select,refresh}=await openDoor(t,'Approved',w=>{
     notificationBrowser(w,'granted');
+    // The focused page uses an in-app alert instead of a worker notification.
+    w.document.hasFocus=()=>false;
     Object.defineProperty(w.navigator,'serviceWorker',{value:{register:async()=>({
       active:true,showNotification:async title=>alerts.push(title)
     })}});
