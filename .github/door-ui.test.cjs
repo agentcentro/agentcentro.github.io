@@ -44,7 +44,7 @@ async function openDoor(t,status,configure=()=>{}) {
       speak(topic,player.username,player.status,text);
       messages[topic].at(-1).mine=true;
     }
-    return Response.json({...player,specialRoles:server.specialRoles,topic,messages:messages[topic]});
+    return Response.json({...player,participants:server.participants,specialRoles:server.specialRoles,topic,messages:messages[topic]});
   };
   function type(text) {
     input.value=text;
@@ -64,7 +64,7 @@ async function openDoor(t,status,configure=()=>{}) {
     await tick();
   }
   configure(w);
-  for (const script of ['door-profile','door-links','door-gifs','door-reactions','door-notifications','door']) w.eval(fs.readFileSync(script+'.js','utf8'));
+  for (const script of ['door-profile','door-links','door-gifs','door-reactions','door-notifications','door-voice','door']) w.eval(fs.readFileSync(script+'.js','utf8'));
   await tick();
   return {w,find,button,input,server,requests,type,post,select,refresh,speak};
 }
@@ -444,4 +444,28 @@ test('Blocked notifications and sound-only Safari never request permission witho
     assert.equal(calls.alerts.length,0);
     assert.equal(calls.sounds,1);
   }
+});
+
+test('Silent participants remain in their own rooms regardless of chat history',async t=>{
+  const {find,server,speak,select,refresh}=await openDoor(t,'Approved');
+  const members=[{speaker:'self',username:'Player',status:'Approved'},
+    {speaker:'silent',username:'Silent',status:'Approved'},
+    {speaker:'guest',username:'Visitor',status:'Guest'}];
+  server.participants=members;
+  for (let i=0;i<60;i++) speak(general,'Player','Approved','hello '+i);
+  await refresh();
+  const list=find('#participants-list');
+  assert.equal(list.querySelectorAll('li').length,3);
+  assert.match(list.textContent,/Silent/);
+  assert.equal(find('[data-speaker="silent"]').title,'Offline');
+  server.participants=members.slice(0,2);
+  await select(meeting);
+  assert.equal(list.querySelectorAll('li').length,2);
+  assert.match(list.textContent,/Silent/);
+  assert.doesNotMatch(list.textContent,/Visitor/);
+  assert.equal(find('#voice-panel').hidden,false);
+  server.status='Guest';
+  await refresh();
+  assert.equal(find('#voice-panel').hidden,true);
+  assert.equal(find('#voice-nav').hidden,true);
 });

@@ -24,7 +24,7 @@ async function doorBody(req,maxBytes=imageBodyLimit) {
     json+=decoder.decode(chunk,{stream:true});
   }
   const data=JSON.parse(json+decoder.decode());
-  const limit=data?.op==='profile' ? profileBodyLimit :
+  const limit=data?.op==='signal' ? 16384 : data?.op==='profile' ? profileBodyLimit :
     data?.op==='send' && data.image!==undefined ? imageBodyLimit : 4000;
   if (size>limit) return null;
   return {data};
@@ -156,9 +156,9 @@ export function accountHandler(secret,rpc,roster) {
     if (req.method==='OPTIONS') return new Response(null,{headers});
     try {
       const action = new URL(req.url).pathname.split('/').pop();
-      if (!['login','register','logout','door','presence','session','redeem','verify','clan','decisions','roblox'].includes(action)) return reply(404);
+      if (!['login','register','logout','door','voice','presence','session','redeem','verify','clan','decisions','roblox'].includes(action)) return reply(404);
       if (req.method!=='POST') return reply(405);
-      if (Number(req.headers.get('content-length'))>(action==='door'?imageBodyLimit:4000)) return reply(413);
+      if (Number(req.headers.get('content-length'))>(action==='door'?imageBodyLimit:action==='voice'?16384:4000)) return reply(413);
       const q = {action};
       if (action==='verify') {
         let body;
@@ -175,10 +175,34 @@ export function accountHandler(secret,rpc,roster) {
         const result=await rpc(q);
         return reply(result.status,result.data);
       }
-      if (['logout','door','presence','session','clan'].includes(action)) {
+      if (['logout','door','voice','presence','session','clan'].includes(action)) {
         const token=req.headers.get('x-account-session');
         if (!token || !/^[\w-]{43}$/.test(token)) return reply(401);
         q.hash=mac('session:'+token);
+        if (action==='voice') {
+          const body=await doorBody(req,16384).catch(()=>null);
+          const data=body?.data;
+          if (!['join','poll','leave','signal'].includes(data?.op)) return reply(400);
+          q.op=data.op;
+          if (q.op!=='join') {
+            if (typeof data.call!=='string' || !profileId.test(data.call)) return reply(400);
+            q.call=data.call;
+          }
+          if (q.op==='poll') {
+            if (typeof data.muted!=='boolean') return reply(400);
+            q.muted=data.muted;
+          }
+          if (q.op==='signal') {
+            const {type,sdp}=data.description || {};
+            if (typeof data.to!=='string' || !profileId.test(data.to) ||
+                !['offer','answer'].includes(type) || typeof sdp!=='string' ||
+                !sdp.startsWith('v=0\r\n') || !/^m=audio /m.test(sdp) ||
+                /^m=(?!audio )/m.test(sdp)) return reply(400);
+            q.to=data.to;
+            q.description={type,sdp};
+          }
+          if (q.op!=='leave') q.roster=await roster();
+        }
         if (action==='door' || action==='clan') {
           let data;
           const clan = action==='clan';
@@ -204,6 +228,11 @@ export function accountHandler(secret,rpc,roster) {
               if (!Array.isArray(ids) || ids.length>61 ||
                 !ids.every(id=>typeof id==='string' && profileId.test(id))) return reply(400);
               q.knownProfiles=ids;
+            }
+            if (data?.knownAvatars!==undefined) {
+              const ids=data.knownAvatars;
+              if (!Array.isArray(ids) || ids.length>61 || !ids.every(id=>typeof id==='string' && profileId.test(id))) return reply(400);
+              q.knownAvatars=ids;
             }
           }
           if (!clan && data?.op==='profile') {

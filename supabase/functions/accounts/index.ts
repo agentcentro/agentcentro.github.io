@@ -34,6 +34,7 @@ async function roster() {
 
 Deno.serve(accountHandler(secret, async (q: {action:string}) => {
   const rpc=q.action==='verify' ? 'prestige_verify' :
+    q.action==='voice' ? 'prestige_voice' :
     q.action==='door' ? 'prestige_door' :
     q.action==='presence' ? 'prestige_presence' :
     ['clan','decisions'].includes(q.action) ? 'prestige_clan' :

@@ -66,6 +66,7 @@ function browser(t, initial, {blocked=false}={}) {
       run('door-gifs.js');
       run('door-reactions.js');
       run('door-notifications.js');
+      run('door-voice.js');
       run('door.js');
     } else {
       run('clan-admin.js');

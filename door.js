@@ -95,6 +95,7 @@
   let topic = 'general';
   let token, request, timer, snapshot, player, historyData;
   const alerts = window.createDoorNotifications(scheduleRead);
+  const voice = window.createDoorVoice();
   function scheduleRead() {
     clearTimeout(timer);
     if (request || (document.hidden && !alerts.enabled())) return;
@@ -235,6 +236,7 @@
   }
 
   function select(next) {
+    voice.reset();
     topic = next;
     const privateRoom = topic==='meeting-corridor';
     const label = privateRoom ? '@Meeting-corridor' : '@general';
@@ -362,10 +364,10 @@
   }
 
   function renderParticipants() {
-    // Show presence only for speakers visible in this room.
+    // Older servers can still supply message history during rollout.
     const list = find('#participants-list');
     const speakers = new Map();
-    for (const user of [player,...historyData.messages]) {
+    for (const user of [player,...(historyData.participants ?? historyData.messages)]) {
       const key = user.speaker || user.status+'/'+user.username.toLowerCase();
       if (!speakers.has(key)) speakers.set(key,user);
     }
@@ -529,7 +531,7 @@
   }
 
   function render(data,sent) {
-    for (const user of [data,...data.messages]) {
+    for (const user of [data,...data.messages,...(data.participants || [])]) {
       user.specialRole = data.specialRoles?.[user.speaker];
     }
     showPresence(data.online);
@@ -543,9 +545,9 @@
       if (available.has(id) && typeof photo==='string' && photo.startsWith('data:image/jpeg;base64,')) photos.set(id,photo);
     }
     // Keep only the current channel's visible profile versions in memory.
-    const visible = new Set([data.profileId,...data.messages.map(m=>m.profileId)]);
+    const visible = new Set([data.profileId,...data.messages.map(m=>m.profileId),...(data.participants || []).map(p=>p.profileId)]);
     for (const id of profiles.keys()) if (!visible.has(id)) profiles.delete(id);
-    for (const [id,values] of Object.entries(data.profiles || {})) {
+    for (const [id,values] of Object.entries({...data.participantProfiles,...data.profiles})) {
       if (visible.has(id)) profiles.set(id,values);
     }
     if (player?.specialRole?.label!==data.specialRole?.label || player?.specialRole?.icon!==data.specialRole?.icon ||
@@ -555,6 +557,7 @@
       profile.hidden = false;
     }
     player = {specialRole:data.specialRole,isOwner:data.isOwner,isCoOwner:data.isCoOwner,muted:data.muted,username:data.username,status:data.status,profileId:data.profileId,speaker:data.speaker};
+    voice.access(player,topic,token);
     if (player.status!=='Approved') {
       drafts.delete('meeting-corridor');
       attachments.delete('meeting-corridor');
@@ -571,7 +574,7 @@
       controls.hidden = true;
     }
     find('#mute-notice').hidden = !data.muted;
-    const next = JSON.stringify([player,data.moderator,data.mutedPlayers,data.messages]);
+    const next = JSON.stringify([player,data.moderator,data.mutedPlayers,data.messages,data.participants]);
     const follow = sent || !historyData || nearBottom();
     historyData = data;
     if (sent) setSearch(false);
@@ -610,7 +613,12 @@
       token = user.token;
       const body = {...payload,topic};
       if (photos.size && (task.poll || payload.op==='react')) body.knownImages = [...photos.keys()];
-      if (profiles.size) body.knownProfiles = [...profiles.keys()];
+      if (profiles.size) {
+        const known=[...profiles.keys()].slice(0,61);
+        body.knownProfiles=known.filter(id=>'bio' in profiles.get(id));
+        if (task.poll && known.length>body.knownProfiles.length)
+          body.knownAvatars=known.filter(id=>!('bio' in profiles.get(id)));
+      }
       const response = await fetch(accountApi+'/door',{
         method:'POST',headers:{...accountHeaders(token,user.id),'Content-Type':'application/json'},
         body:JSON.stringify(body),signal:task.signal
@@ -708,6 +716,10 @@
     }
   }
 
+  find('#voice-room').onclick = () => {
+    changeTopic('meeting-corridor');
+    if (!find('#voice-panel').hidden) find('#voice-panel button:not([hidden])')?.focus();
+  };
   profile.onclick = () => {
     if (player && historyData) editor.open(player,profiles.get(player.profileId),true);
   };

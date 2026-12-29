@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="door.css?v=bell1">
+  <link rel="stylesheet" href="door.css?v=voice1">
   <link rel="stylesheet" href="door-links.css?v=chat4">
   <link rel="stylesheet" href="door-gifs.css?v=chat4">
   <link rel="stylesheet" href="door-profile.css?v=chat4">
@@ -25,10 +25,14 @@
   <script src="door-profile.js?v=roles1" defer></script>
   <script src="door-reactions.js?v=1" defer></script>
   <script src="door-notifications.js?v=1" defer></script>
-  <script src="door.js?v=bell1" defer></script>
+  <script src="door-voice.js?v=1" defer></script>
+  <script src="door.js?v=voice1" defer></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="voice-icon" viewBox="0 0 24 24">
+      <path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
+    </symbol>
     <symbol id="bell" viewBox="0 0 24 24">
       <path d="M18.5 10a6.5 6.5 0 0 0-13 0c0 4-1.4 5.6-2.4 7.1a.6.6 0 0 0 .5.9h16.8a.6.6 0 0 0 .5-.9c-1-1.5-2.4-3.1-2.4-7.1ZM10 21q2 2 4 0M12 2v1"/>
     </symbol>
@@ -101,6 +105,10 @@
           </button>
           <small id="meeting-info">Approved members only</small>
         </div>
+        <div id="voice-nav" hidden>
+          <h2 class="category">Voice channel</h2>
+          <button id="voice-room"><svg aria-hidden="true"><use href="#voice-icon"/></svg>Meeting-corridor</button>
+        </div>
       </nav>
       <div class="account-bar">
         <button id="door-user" aria-label="Edit Door profile" aria-haspopup="dialog" hidden></button>
@@ -138,6 +146,20 @@
       </div>
     </header>
     <div class="chat">
+      <section id="voice-panel" aria-label="Meeting-corridor voice chat" hidden>
+        <svg aria-hidden="true"><use href="#voice-icon"/></svg>
+        <div class="voice-info">
+          <strong>Meeting voice</strong>
+          <small id="voice-status" role="status"></small>
+          <small id="voice-members"></small>
+        </div>
+        <div class="voice-actions">
+          <button id="voice-join">Join voice</button>
+          <button id="voice-mic" hidden>Unmute</button>
+          <button id="voice-play" hidden>Play audio</button>
+          <button id="voice-leave" hidden>Leave</button>
+        </div>
+      </section>
       <section id="alert-offer" aria-label="Chat notifications" hidden>
         <svg aria-hidden="true"><use href="#bell"/></svg>
         <div><strong id="alert-question">Turn on chat notifications?</strong>

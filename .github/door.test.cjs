@@ -17,7 +17,7 @@ async function setup(t) {
   const roster={[owner]:'Centroscape'};
   await db.exec('set role service_role');
   const handler=accountHandler('test',async q=>{
-    const rpc=({door:'prestige_door',clan:'prestige_clan',presence:'prestige_presence',session:'prestige_session',redeem:'prestige_redeem'})[q.action] || 'prestige_account_request';
+    const rpc=({door:'prestige_door',voice:'prestige_voice',clan:'prestige_clan',presence:'prestige_presence',session:'prestige_session',redeem:'prestige_redeem'})[q.action] || 'prestige_account_request';
     return (await db.query('select public.'+rpc+'($1::jsonb) as value',[JSON.stringify(q)])).rows[0].value;
   },async()=>roster);
   const call=(token,body,action='door')=>handler(new Request('https://example.com/'+action,{
@@ -229,6 +229,7 @@ test('Door profiles use the session, isolate room participants and refresh cache
   assert.deepEqual(updated.profiles,{[version]:{displayName:'Nova',bio:'Hello!',avatar}});
   assert.equal((await read(second)).profileId,null);
   assert.deepEqual((await read(reader)).profiles,{});
+  assert.deepEqual((await read(reader)).participantProfiles,{[version]:{displayName:'Nova',avatar}});
   const cooldown=await call(first.token,edit);
   assert.equal(cooldown.status,429);
   const {code,retryAfter}=await cooldown.json();
@@ -506,7 +507,7 @@ test('Door reactions belong to the authenticated player and disappear on deletio
   await assert.rejects(db.query('select * from prestige_account.door_reactions'),/permission denied/);
 });
 
-test('Website presence expires by session and is limited to visible speakers',async t=>{
+test('General includes silent accounts and keeps them listed after presence expires',async t=>{
   const {db,roster,join,call}=await setup(t);
   await db.exec('reset role');
   for (const file of fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql') && f>'202612270003_invites.sql').sort())
@@ -522,9 +523,13 @@ test('Website presence expires by session and is limited to visible speakers',as
   assert.equal((await pulse(a)).status,200);
   assert.deepEqual((await read()).online,[posted.speaker]);
   roster[b.id]=b.username;
-  await call(b.token,{op:'send',topic:'meeting-corridor',text:'private'});
+  const privateView=await (await call(b.token,{op:'read',topic:'meeting-corridor'})).json();
+  assert.deepEqual(privateView.participants.map(p=>p.speaker),[privateView.speaker]);
+  assert.equal((await read()).participants.length,3);
   assert.equal((await pulse(b)).status,200);
-  assert.deepEqual((await read()).online,[posted.speaker]);
+  assert.deepEqual((await read()).online.sort(),[posted.speaker,privateView.speaker].sort());
+  await call(b.token,{},'logout');
+  assert.equal((await read()).participants.length,3);
   await db.exec('reset role');
   await db.query("update prestige_account.sessions set active_until=now()-interval '1 second' where id=$1",[a.id]);
   await db.exec('set role service_role');
@@ -591,6 +596,8 @@ test('Only Owner can assign and restore signed-in Guests, even with a roster app
     [{special_role:'hanah',is_guest:false}]);
   const visitor=await join('TempVisitor');
   await db.query('update prestige_account.sessions set id=$1 where id=$2',[hanah,visitor.id]);
+  roster[hanah]='Hanahxstreams';
+  assert.equal((await call(visitor.token,{op:'join'},'voice')).status,403);
   const view=await (await call(visitor.token,{op:'read'})).json();
   assert.deepEqual(view.specialRoles[view.speaker],{label:'Mother',icon:'heart',section:'hanah'});
   assert.equal(view.status,'Waiting');
@@ -629,7 +636,7 @@ test('Only Owner can assign and restore signed-in Guests, even with a roster app
   assert.equal((await assign(custom)).status,409);
   assert.equal((await assign({name:'bad',label:'Guest',icon:'invalid'})).status,400);
   assert.equal((await assign(null)).status,200);
-  assert.equal((await (await call(p.token,{op:'read'})).json()).specialRoles,undefined);
+  assert.equal((await (await call(p.token,{op:'read'})).json()).specialRoles[sent.speaker],undefined);
   assert.equal(sent.moderator,false);
   for (const op of ['read','send'])
     assert.equal((await call(p.token,{op,topic:'meeting-corridor',text:'hello'})).status,403);
@@ -638,4 +645,44 @@ test('Only Owner can assign and restore signed-in Guests, even with a roster app
   assert.equal((await change('ban')).status,200);
   assert.equal((await change('guest','clan')).status,404);
   assert.equal((await call(p.token,{op:'read'})).status,403);
+});
+
+test('Voice requires meeting access on every exchange and only delivers addressed audio signals',async t=>{
+  const {db,roster,join,call}=await setup(t);
+  await db.exec('reset role');
+  for (const file of fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql') && f>'202612270003_invites.sql').sort())
+    await db.exec(fs.readFileSync('supabase/migrations/'+file,'utf8'));
+  const a=await join('Alice'),b=await join('Bob'),c=await join('Chris'),guest=await join('Visitor');
+  for(const user of [a,b,c,guest]) roster[user.id]=user.username;
+  await db.query('update prestige_account.accounts set is_guest=true where id=$1',[guest.id]);
+  await db.exec('set role service_role');
+  const voice=(user,op,body={})=>call(user.token,{op,...body},'voice');
+  const ok=async (user,op,body)=>{
+    const response=await voice(user,op,body);
+    assert.equal(response.status,200);
+    return response.json();
+  };
+  assert.equal((await voice(guest,'join',{roster})).status,403);
+  for(const user of [a,b,c]) user.call=(await ok(user,'join')).call;
+  assert.equal((await voice(a,'join')).status,409);
+  const [first,second]=a.call<b.call ? [a,b] : [b,a];
+  const poll=user=>ok(user,'poll',{call:user.call,muted:false});
+  assert.equal((await voice(a,'poll',{call:b.call,muted:false})).status,410);
+  const signal={call:first.call,to:second.call,description:{type:'offer',sdp:'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n'}};
+  await ok(first,'signal',signal);
+  assert.deepEqual((await poll(second)).peers.find(p=>p.call===first.call).description,signal.description);
+  const other=await poll(c);
+  assert.ok(other.peers.every(p=>!p.description && !p.id));
+  await ok(second,'signal',{call:second.call,to:first.call,description:{...signal.description,type:'answer'}});
+  assert.equal((await poll(first)).peers.find(p=>p.call===second.call).description.type,'answer');
+  assert.equal((await voice(a,'signal',{...signal,description:{type:'offer',sdp:'v=0\r\nm=video 9\r\n'}})).status,400);
+  roster[b.id]=null;
+  assert.equal((await voice(b,'poll',{call:b.call,muted:false})).status,403);
+  assert.equal((await poll(a)).peers.length,1);
+  await ok(c,'leave',{call:c.call});
+  assert.deepEqual((await poll(a)).peers,[]);
+  await db.exec('reset role');
+  assert.equal((await db.query('select * from prestige_account.voice_signals')).rows.length,0);
+  await db.exec('set role anon');
+  await assert.rejects(db.query("select public.prestige_voice('{}')"),/permission denied/);
 });

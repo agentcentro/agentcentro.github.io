@@ -210,12 +210,27 @@ remove existing reactions but cannot add new ones. Apply
 `supabase/migrations/202612280009_door_reactions.sql` after the co-owner
 badge migration and deploy the updated accounts function.
 
-Door shows a green dot for recent topic participants active on any visible
+Door shows a green dot for participants active on any visible
 Prestige page. Signed-in pages check in about every 20 seconds until five
 minutes of inactivity. A gray ring means offline or unknown. The dot goes
 gray 45 seconds after the last check-in from any tab. Apply
 `supabase/migrations/202612280010_door_presence.sql` after reactions and
 deploy the accounts function before publishing the pages.
+
+## Persistent participants and Meeting voice
+
+Apply `202612290002_door_participants_voice.sql` after login approval,
+redeploy the accounts function, then publish Door. General includes all
+eligible accounts, even offline players and people who have never posted.
+Meeting-corridor includes only approved accounts. Hanah stays in General.
+Blocked accounts are excluded. Only the online indicator depends on presence.
+
+Open Meeting-corridor and click **Join voice**. Allow microphone access and
+choose **Unmute** to speak. Leaving the room, signing out, or losing access
+ends voice. Door mutes also prevent joining. The server checks access on each
+signaling request. The browser sends audio directly to the other callers.
+Peers may see each other's IP addresses. WebRTC uses Google STUN for address
+discovery. Some networks require TURN, which is not configured.
 
 Apply `supabase/migrations/202612280011_guest_role.sql` after presence and
 redeploy accounts. Only the Owner can choose **Make Guest** from a post's
