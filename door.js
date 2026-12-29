@@ -363,10 +363,10 @@
       if (!speakers.has(key)) speakers.set(key,user);
     }
     list.replaceChildren();
-    for (const status of ['Approved','Guest','Waiting']) {
-      const group = [...speakers.values()].filter(user=>user.status===status);
+    for (const section of ['Approved','hanah','Guest','Waiting']) {
+      const group = [...speakers.values()].filter(user=>(user.specialRole?.section || user.status)===section);
       if (!group.length) continue;
-      list.append(element('h3',status+' — '+group.length));
+      list.append(element('h3',section+' — '+group.length,section==='hanah' ? 'hanah-section' : ''));
       const names = element('ul');
       for (const user of group.sort((a,b)=>a.username.localeCompare(b.username))) {
         const item = element('li');
@@ -374,7 +374,7 @@
         item.title = '@'+user.username;
         item.style.setProperty('--hue',hue(user.username));
         item.append(avatar(user.username,custom?.avatar,user.speaker),element('strong',custom?.displayName || user.username));
-        if (user.specialRole || user.isOwner || user.isCoOwner || status==='Guest') item.append(roleBadge(user));
+        if (user.specialRole || user.isOwner || user.isCoOwner || user.status==='Guest') item.append(roleBadge(user));
         if (user===player) item.append(element('small','You'));
         names.append(item);
       }

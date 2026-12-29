@@ -285,6 +285,18 @@ test('Mother replaces the Guest tag without unlocking the private room',async t=
   assert.equal(find('article .Guest').textContent,'Guest');
 });
 
+test('Hanah has her own participant section with the Mother badge',async t=>{
+  const {find,server,post,speak,button}=await openDoor(t,'Waiting');
+  server.specialRoles={self:{label:'Mother',icon:'heart',section:'hanah'}};
+  speak(general,'Other','Guest','hello');
+  await post('hi');
+  assert.equal(find('#participants-list .hanah-section').textContent,'hanah — 1');
+  assert.equal(find('.hanah-section + ul .Special').textContent,'Mother');
+  assert.equal(find('#participants-list .Guest').textContent,'Guest');
+  assert.equal(find('#participants-list').querySelectorAll('li').length,2);
+  assert.equal(button(meeting).disabled,true);
+});
+
 test('Presence switches without a new post and fails offline',async t=>{
   const {find,server,w,refresh,speak}=await openDoor(t,'Approved');
   speak(general,'Player','Approved','Hello');

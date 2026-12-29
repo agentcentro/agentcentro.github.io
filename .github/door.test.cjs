@@ -588,7 +588,13 @@ test('Only Owner can assign and restore signed-in Guests, even with a roster app
     await db.exec(fs.readFileSync('supabase/migrations/'+file,'utf8'));
   }
   assert.deepEqual((await db.query('select special_role,is_guest from prestige_account.accounts where id=$1',[hanah])).rows,
-    [{special_role:'hanah',is_guest:true}]);
+    [{special_role:'hanah',is_guest:false}]);
+  const visitor=await join('TempVisitor');
+  await db.query('update prestige_account.sessions set id=$1 where id=$2',[hanah,visitor.id]);
+  const view=await (await call(visitor.token,{op:'read'})).json();
+  assert.deepEqual(view.specialRoles[view.speaker],{label:'Mother',icon:'heart',section:'hanah'});
+  assert.equal(view.status,'Waiting');
+  assert.equal((await call(visitor.token,{op:'read',topic:'meeting-corridor'})).status,403);
   const admin=await join('Admin'), p=await join('Visitor');
   await db.query("insert into prestige_account.accounts(id,username,verifier) values($1,'Centroscape','test')",[owner]);
   await db.query('update prestige_account.sessions set id=$1 where id=$2',[owner,admin.id]);

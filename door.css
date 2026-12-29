@@ -154,6 +154,7 @@ h1 { flex: none; font-size: 17px; font-weight: 700; letter-spacing: -.35px; }
 .people-head { display: flex; align-items: center; justify-content: space-between; padding: 0 7px; }
 .people-head h2 { font-size: 15px; letter-spacing: -.25px; text-transform: none; color: #efe9ff; }
 #participants-list h3 { padding: 22px 7px 6px; }
+#participants-list h3.hanah-section { text-transform: none; }
 #participants-list ul { padding: 0; list-style: none; }
 #participants-list li { display: flex; align-items: center; gap: 9px; padding: 6px 7px; }
 #participants-list strong {
