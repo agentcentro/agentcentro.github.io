@@ -61,7 +61,8 @@
     });
   }
   async function prepareImage(file,url) {
-    if ((!file && !url) || controls.hidden || (request && !request.poll)) return;
+    if ((!file && !url) || controls.hidden) return;
+    if (request && !request.poll) return imageNotice('Wait for the current message to finish, then try again.');
     const current = ++preparation;
     preparing=true;
     updateInput();
@@ -76,9 +77,12 @@
         file=await result.blob();
         if (current!==preparation) return;
       }
-      if (file.type==='image/gif') {
+      // Some file pickers and browser drags supply an empty or generic MIME type.
+      const signature=await file.slice(0,6).text?.();
+      if (current!==preparation) return;
+      if (/^GIF8[79]a$/.test(signature) || file.type==='image/gif' || /\.gif$/i.test(file.name)) {
         if (file.size>2*1024*1024) return imageNotice('Choose a GIF up to 2 MB.');
-        const preview=await readGif(file);
+        const preview=await readGif(file.slice(0,file.size,'image/gif'));
         if (current!==preparation) return;
         const check=new Image();
         check.src=preview;
@@ -88,7 +92,7 @@
           return imageNotice('Choose a GIF up to 1280 pixels on each side.');
         return attach(preview);
       }
-      if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size>10*1024*1024)
+      if ((!['image/jpeg','image/png','image/webp'].includes(file.type) && !/\.(jpe?g|png|webp)$/i.test(file.name)) || file.size>10*1024*1024)
         return imageNotice('Choose a PNG, JPEG or WebP up to 10 MB, or a GIF up to 2 MB.');
       bitmap = await createImageBitmap(file);
       if (current!==preparation) return;
@@ -113,37 +117,50 @@
       if (current===preparation) { preparing=false; updateInput(); }
     }
   }
-  function canDrop(event) {
-    const types=Array.from(event.dataTransfer?.types || []);
-    return types.includes('Files') || types.includes('text/uri-list');
+  function canDrop(data) {
+    return data && (data.files?.length || Array.from(data.items || []).some(item=>item.kind==='file') ||
+      Array.from(data.types || []).some(type=>['Files','text/uri-list','text/html','text/plain','text/x-moz-url'].includes(type)));
   }
   function hideDrop() { dropHint.hidden=true; }
-  document.addEventListener('dragover',event=>{
-    if (!canDrop(event)) return;
+  function showDrop(event) {
+    if (!canDrop(event.dataTransfer)) return;
+    if (event.target===input && !Array.from(event.dataTransfer.types || []).some(t=>t!=='text/plain')) return;
     event.preventDefault();
-    const blocked=controls.hidden || (request && !request.poll) || document.querySelector('dialog[open]');
+    const blocked=controls.hidden || document.querySelector('dialog[open]');
     event.dataTransfer.dropEffect=blocked?'none':'copy';
     dropHint.hidden=!!blocked;
-  });
+  }
+  window.addEventListener('dragenter',showDrop,true);
+  window.addEventListener('dragover',showDrop,true);
   document.addEventListener('dragleave',event=>{if (!event.relatedTarget) hideDrop();});
   window.addEventListener('blur',hideDrop);
   document.addEventListener('dragend',hideDrop);
-  document.addEventListener('drop',event=>{
+  window.addEventListener('drop',event=>{
     hideDrop();
-    if (!canDrop(event)) return;
+    const data=event.dataTransfer;
+    if (!canDrop(data)) return;
+    const files=data.files?.length ? data.files : Array.from(data.items || [])
+      .filter(item=>item.kind==='file').map(item=>item.getAsFile()).filter(Boolean);
+    const get=type=>data.getData?.(type) || '';
+    // A linked picture often provides the page URL and the actual image separately.
+    const template=document.createElement('template');
+    template.innerHTML=get('text/html');
+    const src=template.content.querySelector('img[src]')?.getAttribute('src');
+    const link=src || get('text/uri-list').split(/\r?\n/).find(line=>line && !line.startsWith('#')) ||
+      get('text/x-moz-url').split('\n')[0] || get('text/plain').trim();
+    if (!files.length && !src && !/^(https?:|data:image\/)/i.test(link)) return;
     event.preventDefault();
     if (controls.hidden || document.querySelector('dialog[open]')) return;
-    const {files}=event.dataTransfer;
     if (files.length>1) return imageNotice('Drop one image or GIF at a time.');
-    if (files.length) return prepareImage(files[0]);
-    const link=event.dataTransfer.getData('text/uri-list').split(/\r?\n/).find(line=>line && !line.startsWith('#'));
+    if (files.length && files[0].size) return prepareImage(files[0]);
     let url;
-    try { url=new URL(link); } catch { return; }
-    if (url.protocol==='https:' && !url.username && !url.password &&
-        (window.doorGifPreview?.(url) || /\.(png|jpe?g|webp|gif)$/i.test(url.pathname))) {
+    try { url=new URL(link); } catch { return imageNotice('Use + to choose an image or GIF from your device.'); }
+    if (/^data:image\/(gif|png|jpeg|webp);base64,/i.test(link) ||
+        (url.protocol==='https:' && !url.username && !url.password &&
+        (src || window.doorGifPreview?.(url) || /\.(png|jpe?g|webp|gif)$/i.test(url.pathname)))) {
       prepareImage(null,url);
     } else imageNotice('Drop an image file or a direct HTTPS image link.');
-  });
+  },true);
   find('#add-image').onclick = () => fileInput.click();
   fileInput.onchange = () => { prepareImage(fileInput.files[0]); fileInput.value=''; };
   input.addEventListener('paste',event=>{

@@ -539,3 +539,27 @@ test('Dropping a picture or animated GIF creates a room-specific preview until S
   await select(general);
   assert.match(find('#gif-draft img').src,/^data:image\/jpeg/);
 });
+
+test('The image picker accepts GIFs with missing MIME types and linked images use their source',async t=>{
+  const {w,find,requests}=await openDoor(t,'Approved');
+  w.Image.prototype.decode=async()=>{};
+  const picker=find('#image-file');
+  assert.ok(picker.accept.split(',').includes('.gif'));
+  let opened=false;
+  picker.onclick=()=>{opened=true;};
+  find('#add-image').click();
+  assert.ok(opened);
+  const bytes=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7','base64');
+  Object.defineProperty(picker,'files',{value:[new w.File([bytes],'test.GIF')]});
+  picker.dispatchEvent(new w.Event('change'));
+  for(let i=0;i<10 && find('#gif-draft').hidden;i++) await tick();
+  assert.equal(find('#gif-draft img').src,'data:image/gif;base64,'+bytes.toString('base64'));
+  find('#remove-gif').click();
+  const drop=new w.Event('drop',{bubbles:true,cancelable:true});
+  drop.dataTransfer={types:['text/html','text/uri-list'],getData:type=>type==='text/html'
+    ? '<img src="https://media.giphy.com/media/abcde/giphy.gif">' : 'https://example.org/page'};
+  find('#door-feed').dispatchEvent(drop);
+  assert.ok(drop.defaultPrevented);
+  assert.equal(find('#gif-draft img').src,'https://media.giphy.com/media/abcde/giphy.gif');
+  assert.ok(!requests.some(r=>r.op==='send'));
+});

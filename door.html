@@ -26,7 +26,7 @@
   <script src="door-reactions.js?v=1" defer></script>
   <script src="door-notifications.js?v=1" defer></script>
   <script src="door-voice.js?v=voice3" defer></script>
-  <script src="door.js?v=drop1" defer></script>
+  <script src="door.js?v=drop2" defer></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -193,9 +193,9 @@
             <button id="remove-gif" type="button" class="icon" aria-label="Remove attachment"><svg aria-hidden="true"><use href="#close"/></svg></button>
           </div>
           <small id="image-notice" role="status" hidden></small>
-          <input id="image-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+          <input id="image-file" type="file" accept=".gif,.jpg,.jpeg,.png,.webp,image/gif,image/jpeg,image/png,image/webp" hidden>
           <form id="door-compose">
-            <button type="button" id="add-image" class="icon" title="Attach or drop an image or GIF" aria-label="Attach or drop an image or GIF"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M7 12h10M12 7v10"/></svg></button>
+            <button type="button" id="add-image" class="icon" title="Upload an image or animated GIF" aria-label="Upload an image or animated GIF"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M7 12h10M12 7v10"/></svg></button>
             <textarea id="message" rows="1" maxlength="500" placeholder="Message @general" aria-label="Message @general" autocomplete="off"></textarea>
             <output for="message" id="counter" hidden></output>
             <button type="button" id="gif-toggle" aria-label="Search GIFs" title="Search GIFs" aria-controls="gif-picker" aria-expanded="false">GIF</button>
