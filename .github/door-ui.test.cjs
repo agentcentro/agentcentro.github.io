@@ -505,3 +505,37 @@ test('Silent participants remain in their own rooms regardless of chat history',
   assert.equal(find('#voice-panel').hidden,true);
   assert.equal(find('#voice-nav').hidden,true);
 });
+test('Dropping a picture or animated GIF creates a room-specific preview until Send',async t=>{
+  const {w,find,requests,select,post}=await openDoor(t,'Approved');
+  w.Image.prototype.decode=async()=>{};
+  w.createImageBitmap=async()=>({width:5,height:5,close(){}});
+  w.HTMLCanvasElement.prototype.getContext=()=>({fillRect(){},drawImage(){}});
+  w.HTMLCanvasElement.prototype.toDataURL=()=> 'data:image/jpeg;base64,AAAA';
+  function drag(name,file) {
+    const event=new w.Event(name,{bubbles:true,cancelable:true});
+    event.dataTransfer={types:['Files'],files:[file]};
+    find('#door-compose').dispatchEvent(event);
+    assert.ok(event.defaultPrevented);
+  }
+  drag('dragover');
+  assert.equal(find('#image-drop').hidden,false);
+  drag('drop',new w.File(['test'],'photo.png',{type:'image/png'}));
+  await tick();
+  assert.equal(find('#image-drop').hidden,true);
+  assert.match(find('#gif-draft img').src,/^data:image\/jpeg/);
+  await select(meeting);
+  assert.ok(find('#gif-draft').hidden);
+  const gif=Buffer.from('47494638396101000100800000000000ffffff21f904000a0000002c000000000100010000020244010021f904000a0000002c00000000010001000002024c01003b','hex');
+  drag('drop',new w.File([gif],'animation.gif',{type:'image/gif'}));
+  for(let i=0;i<10 && find('#gif-draft').hidden;i++) await tick();
+  const url='data:image/gif;base64,'+gif.toString('base64');
+  assert.equal(find('#gif-draft img').src,url);
+  assert.ok(!requests.some(r=>r.op==='send'));
+  await post('Caption');
+  const sent=requests.find(r=>r.op==='send');
+  assert.equal(sent.image,url);
+  assert.equal(sent.text,'Caption');
+  assert.equal(sent.topic,meeting);
+  await select(general);
+  assert.match(find('#gif-draft img').src,/^data:image\/jpeg/);
+});

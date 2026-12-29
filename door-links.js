@@ -13,6 +13,8 @@
     if (match) return 'https://media.giphy.com/media/'+match[1]+'/giphy.gif';
   }
 
+  window.doorGifPreview=gifImage;
+
   function videoInfo(url) {
     if (url.port) return;
     const [,route,segment] = url.pathname.split('/');

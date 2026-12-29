@@ -36,19 +36,60 @@
   viewer.onclick = () => viewer.close();
   viewer.onclose = () => viewer.replaceChildren(closeViewer);
   document.body.append(viewer);
-  let preparation = 0;
+  let preparation = 0, preparing = false;
+  const dropHint = document.createElement('div');
+  dropHint.id='image-drop';
+  dropHint.hidden=true;
+  dropHint.textContent='Drop an image or GIF to attach';
+  document.body.append(dropHint);
   function imageNotice(message) {
     notice.hidden = !message;
     notice.textContent = message;
   }
-  async function prepareImage(file) {
-    if (!file || controls.hidden || (request && !request.poll)) return;
+  function attach(preview,link) {
+    attachments.set(topic,link ? {link,preview} : {preview,upload:true});
+    showAttachment();
+    updateInput();
+    input.focus();
+  }
+  function readGif(file) {
+    return new Promise((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onerror=()=>reject(reader.error);
+      reader.onload=()=>resolve(reader.result);
+      reader.readAsDataURL(file);
+    });
+  }
+  async function prepareImage(file,url) {
+    if ((!file && !url) || controls.hidden || (request && !request.poll)) return;
     const current = ++preparation;
-    if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size>10*1024*1024)
-      return imageNotice('Choose a PNG, JPEG or WebP up to 10 MB.');
+    preparing=true;
+    updateInput();
     imageNotice('Preparing preview…');
     let bitmap;
     try {
+      if (url) {
+        const gif=window.doorGifPreview?.(url);
+        if (gif) return attach(gif,url.href);
+        const result=await fetch(url.href,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(12000)});
+        if (!result.ok || Number(result.headers.get('content-length'))>10*1024*1024) throw Error();
+        file=await result.blob();
+        if (current!==preparation) return;
+      }
+      if (file.type==='image/gif') {
+        if (file.size>2*1024*1024) return imageNotice('Choose a GIF up to 2 MB.');
+        const preview=await readGif(file);
+        if (current!==preparation) return;
+        const check=new Image();
+        check.src=preview;
+        await check.decode();
+        if (current!==preparation) return;
+        if (Math.max(check.naturalWidth,check.naturalHeight)>1280)
+          return imageNotice('Choose a GIF up to 1280 pixels on each side.');
+        return attach(preview);
+      }
+      if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size>10*1024*1024)
+        return imageNotice('Choose a PNG, JPEG or WebP up to 10 MB, or a GIF up to 2 MB.');
       bitmap = await createImageBitmap(file);
       if (current!==preparation) return;
       const canvas = document.createElement('canvas');
@@ -61,19 +102,48 @@
         ctx.fillRect(0,0,canvas.width,canvas.height);
         ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
         const preview = canvas.toDataURL('image/jpeg',0.84);
-        if (preview.length<=196631) {
-          attachments.set(topic,{preview,upload:true});
-          showAttachment();
-          updateInput();
-          input.focus();
-          return;
-        }
+        if (preview.length<=196631) return attach(preview);
       }
       throw Error();
     } catch {
-      if (current===preparation) imageNotice('Could not prepare this image. Choose another file.');
-    } finally { bitmap?.close(); }
+      if (current===preparation) imageNotice(url ? 'Could not load this picture. Save it and drop the file here.' :
+        'Could not prepare this image. Choose another file.');
+    } finally {
+      bitmap?.close();
+      if (current===preparation) { preparing=false; updateInput(); }
+    }
   }
+  function canDrop(event) {
+    const types=Array.from(event.dataTransfer?.types || []);
+    return types.includes('Files') || types.includes('text/uri-list');
+  }
+  function hideDrop() { dropHint.hidden=true; }
+  document.addEventListener('dragover',event=>{
+    if (!canDrop(event)) return;
+    event.preventDefault();
+    const blocked=controls.hidden || (request && !request.poll) || document.querySelector('dialog[open]');
+    event.dataTransfer.dropEffect=blocked?'none':'copy';
+    dropHint.hidden=!!blocked;
+  });
+  document.addEventListener('dragleave',event=>{if (!event.relatedTarget) hideDrop();});
+  window.addEventListener('blur',hideDrop);
+  document.addEventListener('dragend',hideDrop);
+  document.addEventListener('drop',event=>{
+    hideDrop();
+    if (!canDrop(event)) return;
+    event.preventDefault();
+    if (controls.hidden || document.querySelector('dialog[open]')) return;
+    const {files}=event.dataTransfer;
+    if (files.length>1) return imageNotice('Drop one image or GIF at a time.');
+    if (files.length) return prepareImage(files[0]);
+    const link=event.dataTransfer.getData('text/uri-list').split(/\r?\n/).find(line=>line && !line.startsWith('#'));
+    let url;
+    try { url=new URL(link); } catch { return; }
+    if (url.protocol==='https:' && !url.username && !url.password &&
+        (window.doorGifPreview?.(url) || /\.(png|jpe?g|webp|gif)$/i.test(url.pathname))) {
+      prepareImage(null,url);
+    } else imageNotice('Drop an image file or a direct HTTPS image link.');
+  });
   find('#add-image').onclick = () => fileInput.click();
   fileInput.onchange = () => { prepareImage(fileInput.files[0]); fileInput.value=''; };
   input.addEventListener('paste',event=>{
@@ -84,10 +154,7 @@
   const editor = window.createDoorProfile(values => update({op:'profile',...values}),avatar);
   const gifs = window.createDoorGifs((link,preview)=>{
     if (controls.hidden) return;
-    attachments.set(topic,{link,preview});
-    showAttachment();
-    updateInput();
-    input.focus();
+    attach(preview,link);
   },()=>setPicker(false));
   const owner = '3EPE-A88B-HUHY-2JP2';
   const clock = new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit'});
@@ -173,6 +240,8 @@
 
   function showAttachment() {
     preparation++;
+    preparing=false;
+    hideDrop();
     imageNotice('');
     const url = attachments.get(topic)?.preview;
     const image = find('#gif-draft img');
@@ -207,7 +276,7 @@
     const remaining = input.maxLength-text.length;
     find('#counter').hidden = remaining>50;
     find('#counter').textContent = remaining;
-    send.disabled = Date.now()<pauseUntil || (!text && !attachments.get(topic)?.upload) || remaining<0 || Boolean(request && !request.poll);
+    send.disabled = preparing || Date.now()<pauseUntil || (!text && !attachments.get(topic)?.upload) || remaining<0 || Boolean(request && !request.poll);
   }
 
   function setPicker(open) {
@@ -425,6 +494,7 @@
     }
     if (!message.hasImage || message.text!=='[Image]') window.renderDoorLinks(body,message.text);
     const photo = message.hasImage && photos.get(String(message.seq));
+    if (message.hasImage && !photo) body.append(element('span','Loading image…'));
     if (photo) {
       const button = element('button',null,'chat-photo');
       const img = document.createElement('img');
@@ -543,7 +613,7 @@
       if (viewer.open) viewer.close();
     }
     for (const [id,photo] of Object.entries(data.images || {})) {
-      if (available.has(id) && typeof photo==='string' && photo.startsWith('data:image/jpeg;base64,')) photos.set(id,photo);
+      if (available.has(id) && typeof photo==='string' && /^data:image\/(jpeg|gif);base64,/.test(photo)) photos.set(id,photo);
     }
     // Keep only the current channel's visible profile versions in memory.
     const visible = new Set([data.profileId,...data.messages.map(m=>m.profileId),...(data.participants || []).map(p=>p.profileId)]);
@@ -575,7 +645,7 @@
       controls.hidden = true;
     }
     find('#mute-notice').hidden = !data.muted;
-    const next = JSON.stringify([player,data.moderator,data.mutedPlayers,data.messages,data.participants]);
+    const next = JSON.stringify([player,data.moderator,data.mutedPlayers,data.messages,data.participants,photos.size]);
     const follow = sent || !historyData || nearBottom();
     historyData = data;
     if (sent) setSearch(false);
@@ -796,7 +866,7 @@
     const text = draftText();
     const attachment = attachments.get(topic);
     const image = attachment?.upload ? attachment.preview : undefined;
-    if (!controls.hidden && Date.now()>=pauseUntil && (text || image) && text.length<=input.maxLength) {
+    if (!preparing && !controls.hidden && Date.now()>=pauseUntil && (text || image) && text.length<=input.maxLength) {
       update({op:'send',text,image});
       input.focus();
     }

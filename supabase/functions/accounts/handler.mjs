@@ -10,7 +10,8 @@ const reply = (status,data=null) => Response.json(data,{status,headers});
 const random = () => randomBytes(32).toString('base64url');
 const pinPair = () => randomInt(10)+String.fromCharCode(97+randomInt(26));
 const profileBodyLimit = 48*1024;
-const imageBodyLimit = 204*1024;
+const gifLimit = 2*1024*1024;
+const imageBodyLimit = Math.ceil(gifLimit/3)*4+8192;
 const profileId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 // Check the actual byte count even when the browser doesn't send Content-Length.
@@ -28,6 +29,38 @@ async function doorBody(req,maxBytes=imageBodyLimit) {
     data?.op==='send' && data.image!==undefined ? imageBodyLimit : 4000;
   if (size>limit) return null;
   return {data};
+}
+
+// Walk GIF blocks without rendering frames or discarding animation.
+function validGif(url) {
+  const prefix='data:image/gif;base64,';
+  if (typeof url!=='string' || !url.startsWith(prefix)) return false;
+  const encoded=url.slice(prefix.length);
+  let bytes;
+  try { bytes=atob(encoded); } catch { return false; }
+  if (bytes.length>gifLimit || btoa(bytes)!==encoded || !/^GIF8[79]a/.test(bytes)) return false;
+  const byte=i=>bytes.charCodeAt(i);
+  const word=i=>byte(i)+256*byte(i+1);
+  const palette=flags=>flags&128 ? 6<<(flags&7) : 0;
+  const width=word(6), height=word(8);
+  if (!width || !height || width>1280 || height>1280) return false;
+  let i=13+palette(byte(10)), frames=0;
+  while (i<bytes.length) {
+    const tag=byte(i++);
+    if (tag===0x3b) return frames>0 && i===bytes.length;
+    if (tag===0x21) {
+      i++; // Extension label
+    } else if (tag===0x2c) {
+      const w=word(i+4), h=word(i+6);
+      if (!w || !h || word(i)+w>width || word(i+2)+h>height || ++frames>300) return false;
+      i+=9+palette(byte(i+8));
+      const codeSize=byte(i++);
+      if (codeSize<2 || codeSize>8 || !byte(i)) return false;
+    } else return false;
+    while (i<bytes.length && byte(i)) i+=1+byte(i);
+    i++; // Sub-block terminator
+  }
+  return false;
 }
 
 // Accept small square avatars or a single bounded chat JPEG.
@@ -246,7 +279,7 @@ export function accountHandler(secret,rpc,roster) {
           } else if (!clan && data?.op==='send') {
             if (typeof data.text!=='string' || data.text.length>500) return reply(400);
             if (data.image!==undefined) {
-              if (!validJpeg(data.image,true)) return reply(400);
+              if (!validJpeg(data.image,true) && !validGif(data.image)) return reply(400);
               q.image=data.image;
             } else if (!data.text.trim()) return reply(400);
             q.text=data.text.trim() || '[Image]';

@@ -372,6 +372,23 @@ test('Images require valid files and room access without using daily review slot
   await db.exec('reset role');
   assert.equal((await db.query('select count(*)::int as n from prestige_account.door_images')).rows[0].n,52);
   assert.equal((await db.query('select count(*)::int as n from prestige_account.door_checks')).rows[0].n,0);
+  await db.exec('set role service_role');
+  const gif=Buffer.from('47494638396101000100800000000000ffffff21f904000a0000002c000000000100010000020244010021f904000a0000002c00000000010001000002024c01003b','hex');
+  const encode=bytes=>'data:image/gif;base64,'+bytes.toString('base64');
+  assert.equal((await call(a.token,{...post,image:encode(gif.subarray(0,-1))})).status,400);
+  const padded=Buffer.concat([gif.subarray(0,19),Buffer.from([33,254]),
+    Buffer.alloc(256*5000,255),Buffer.from([0]),gif.subarray(19)]);
+  for(const bytes of [gif,padded,padded]) {
+    const response=await call(b.token,{...post,image:encode(bytes),text:'Animation'});
+    assert.equal(response.status,200);
+    const result=await response.json();
+    assert.ok(result.images[result.messages.at(-1).seq]===encode(bytes));
+  }
+  const batch=await (await call(a.token,read)).json();
+  assert.equal(Object.keys(batch.images).length,1);
+  const more=await (await call(a.token,{...read,knownImages:Object.keys(batch.images)})).json();
+  assert.ok(Object.values(more.images).includes(encode(padded)));
+  assert.ok(Object.values(more.images).includes(encode(gif)));
 });
 
 test('Only the owner can mute across rooms or remove other players’ photos and posts',async t=>{

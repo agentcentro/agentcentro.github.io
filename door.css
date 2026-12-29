@@ -437,3 +437,18 @@ textarea::placeholder, input::placeholder { color: var(--muted); }
   #empty svg { display: none; }
   .account-bar { padding-block: 4px; }
 }
+#image-drop:not([hidden]) {
+  position: fixed;
+  inset: 14px;
+  z-index: 9999;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  border: 3px dashed #bba6ff;
+  border-radius: 18px;
+  background: rgba(25, 18, 49, .92);
+  color: white;
+  font-size: clamp(18px, 3vw, 30px);
+  font-weight: 700;
+  text-align: center;
+}
