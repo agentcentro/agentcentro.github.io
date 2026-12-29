@@ -19,7 +19,7 @@ async function setup(t) {
   const handler=accountHandler('test',async q=>{
     const rpc=({door:'prestige_door',voice:'prestige_voice',clan:'prestige_clan',presence:'prestige_presence',session:'prestige_session',redeem:'prestige_redeem'})[q.action] || 'prestige_account_request';
     return (await db.query('select public.'+rpc+'($1::jsonb) as value',[JSON.stringify(q)])).rows[0].value;
-  },async()=>roster);
+  },async()=>roster,{voiceEnabled:true});
   const call=(token,body,action='door')=>handler(new Request('https://example.com/'+action,{
     method:'POST',body:JSON.stringify(body),headers:{'x-account-session':token,'x-prestige-id':owner}
   }));
@@ -613,12 +613,25 @@ test('Only Owner can assign and restore signed-in Guests, even with a roster app
     [{special_role:'hanah',is_guest:false}]);
   const visitor=await join('TempVisitor');
   await db.query('update prestige_account.sessions set id=$1 where id=$2',[hanah,visitor.id]);
-  roster[hanah]='Hanahxstreams';
-  assert.equal((await call(visitor.token,{op:'join'},'voice')).status,403);
+  const meeting={op:'read',topic:'meeting-corridor'};
+  const voiceJoin=()=>call(visitor.token,{op:'join'},'voice');
+  assert.equal((await voiceJoin()).status,200);
   const view=await (await call(visitor.token,{op:'read'})).json();
   assert.deepEqual(view.specialRoles[view.speaker],{label:'Mother',icon:'heart',section:'hanah'});
-  assert.equal(view.status,'Waiting');
-  assert.equal((await call(visitor.token,{op:'read',topic:'meeting-corridor'})).status,403);
+  assert.equal(view.status,'Approved');
+  const privateView=await (await call(visitor.token,{...meeting,op:'send',text:'hi'})).json();
+  assert.equal(privateView.messages.at(-1).text,'hi');
+  assert.ok(privateView.participants.some(p=>p.speaker===view.speaker));
+  assert.deepEqual(privateView.specialRoles[view.speaker],view.specialRoles[view.speaker]);
+  roster[hanah]=null;
+  assert.equal((await call(visitor.token,meeting)).status,403);
+  assert.equal((await voiceJoin()).status,403);
+  delete roster[hanah];
+  await db.query('update prestige_account.accounts set special_role=null where id=$1',[hanah]);
+  assert.equal((await call(visitor.token,meeting)).status,403);
+  assert.equal((await voiceJoin()).status,403);
+  roster[hanah]='Hanahxstreams';
+  assert.equal((await call(visitor.token,meeting)).status,200);
   const admin=await join('Admin'), p=await join('Visitor');
   await db.query("insert into prestige_account.accounts(id,username,verifier) values($1,'Centroscape','test')",[owner]);
   await db.query('update prestige_account.sessions set id=$1 where id=$2',[owner,admin.id]);
@@ -662,6 +675,18 @@ test('Only Owner can assign and restore signed-in Guests, even with a roster app
   assert.equal((await change('ban')).status,200);
   assert.equal((await change('guest','clan')).status,404);
   assert.equal((await call(p.token,{op:'read'})).status,403);
+});
+
+test('Production defaults reject voice requests before accessing accounts or the database',async()=>{
+  const {accountHandler}=await import('../supabase/functions/accounts/handler.mjs');
+  const handler=accountHandler('test',assert.fail,assert.fail);
+  for (const op of ['join','poll','signal']) {
+    const response=await handler(new Request('https://example.com/voice',{
+      method:'POST',body:JSON.stringify({op,voiceEnabled:true})
+    }));
+    assert.equal(response.status,403);
+    assert.deepEqual(await response.json(),{code:'voice_disabled'});
+  }
 });
 
 test('Voice requires meeting access on every exchange and only delivers addressed audio signals',async t=>{

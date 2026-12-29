@@ -179,7 +179,7 @@
   let topic = 'general';
   let token, request, timer, snapshot, player, historyData;
   const alerts = window.createDoorNotifications(scheduleRead);
-  const voice = window.createDoorVoice(avatar);
+  const voice = window.createDoorVoice?.(avatar);
   function scheduleRead() {
     clearTimeout(timer);
     if (request || (document.hidden && !alerts.enabled())) return;
@@ -322,7 +322,7 @@
   }
 
   function select(next) {
-    voice.selectTopic(next);
+    voice?.selectTopic(next);
     topic = next;
     const privateRoom = topic==='meeting-corridor';
     const label = privateRoom ? '@Meeting-corridor' : '@general';
@@ -356,7 +356,7 @@
   }
 
   function reset() {
-    voice.reset();
+    voice?.reset();
     alerts.reset();
     pauseSending(0);
     clearTimeout(timer);
@@ -645,7 +645,7 @@
       profile.hidden = false;
     }
     player = {specialRole:data.specialRole,isOwner:data.isOwner,isCoOwner:data.isCoOwner,muted:data.muted,username:data.username,status:data.status,profileId:data.profileId,speaker:data.speaker};
-    voice.access(player,topic,token,data.participants,profiles);
+    voice?.access(player,topic,token,data.participants,profiles);
     if (player.status!=='Approved') {
       drafts.delete('meeting-corridor');
       attachments.delete('meeting-corridor');
@@ -720,7 +720,7 @@
           return;
         }
         if (response.status===403 && reason?.code==='approval_required' && topic==='meeting-corridor') {
-          voice.reset();
+          voice?.reset();
           request = null;
           player = null;
           drafts.delete(topic);
@@ -805,7 +805,7 @@
     }
   }
 
-  find('#voice-room').onclick = () => {
+  if (voice) find('#voice-room').onclick = () => {
     changeTopic('meeting-corridor');
     if (!find('#voice-panel').hidden) find('#voice-panel button:not([hidden])')?.focus();
   };

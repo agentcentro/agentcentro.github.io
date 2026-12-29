@@ -183,7 +183,7 @@ export async function verifyLogin(data,token,mac,rpc) {
   return reply(200,result.data);
 }
 
-export function accountHandler(secret,rpc,roster) {
+export function accountHandler(secret,rpc,roster,{voiceEnabled=false}={}) {
   const mac = value=>createHmac('sha256',secret).update(value).digest('hex');
   return async req=>{
     if (req.method==='OPTIONS') return new Response(null,{headers});
@@ -191,6 +191,7 @@ export function accountHandler(secret,rpc,roster) {
       const action = new URL(req.url).pathname.split('/').pop();
       if (!['login','register','logout','door','voice','presence','session','redeem','verify','clan','decisions','roblox'].includes(action)) return reply(404);
       if (req.method!=='POST') return reply(405);
+      if (action==='voice' && !voiceEnabled) return reply(403,{code:'voice_disabled'});
       if (Number(req.headers.get('content-length'))>(action==='door'?imageBodyLimit:action==='voice'?16384:4000)) return reply(413);
       const q = {action};
       if (action==='verify') {

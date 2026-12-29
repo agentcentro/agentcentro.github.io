@@ -64,7 +64,7 @@ async function openDoor(t,status,configure=()=>{}) {
     await tick();
   }
   configure(w);
-  for (const script of ['door-profile','door-links','door-gifs','door-reactions','door-notifications','door-voice','door']) w.eval(fs.readFileSync(script+'.js','utf8'));
+  for (const script of ['door-profile','door-links','door-gifs','door-reactions','door-notifications','door']) w.eval(fs.readFileSync(script+'.js','utf8'));
   await tick();
   return {w,find,button,input,server,requests,type,post,select,refresh,speak};
 }
@@ -73,6 +73,7 @@ test('Meeting voice stays connected across text channels until Leave in General'
   const ops=[];
   const track={readyState:'live',stop(){this.readyState='ended';}};
   const {find,select,post}=await openDoor(t,'Approved',w=>{
+    w.eval(fs.readFileSync('door-voice.js','utf8'));
     w.RTCPeerConnection=class {};
     w.navigator.mediaDevices={getUserMedia:async()=>({
       getAudioTracks:()=>[track],getTracks:()=>[track]
@@ -322,8 +323,8 @@ test('Mother replaces the Guest tag without unlocking the private room',async t=
   assert.equal(find('article .Guest').textContent,'Guest');
 });
 
-test('Hanah has her own participant section with the Mother badge',async t=>{
-  const {find,server,post,speak,button}=await openDoor(t,'Waiting');
+test('Hanah keeps her Mother badge and can open Meeting-corridor text chat',async t=>{
+  const {find,server,post,speak,button,select}=await openDoor(t,'Approved');
   server.specialRoles={self:{label:'Mother',icon:'heart',section:'hanah'}};
   speak(general,'Other','Guest','hello');
   await post('hi');
@@ -331,7 +332,9 @@ test('Hanah has her own participant section with the Mother badge',async t=>{
   assert.equal(find('.hanah-section + ul .Special').textContent,'Mother');
   assert.equal(find('#participants-list .Guest').textContent,'Guest');
   assert.equal(find('#participants-list').querySelectorAll('li').length,2);
-  assert.equal(button(meeting).disabled,true);
+  assert.equal(button(meeting).disabled,false);
+  await select(meeting);
+  assert.equal(find('#voice-panel').hidden,true);
 });
 
 test('Presence switches without a new post and fails offline',async t=>{
@@ -499,7 +502,8 @@ test('Silent participants remain in their own rooms regardless of chat history',
   assert.equal(list.querySelectorAll('li').length,2);
   assert.match(list.textContent,/Silent/);
   assert.doesNotMatch(list.textContent,/Visitor/);
-  assert.equal(find('#voice-panel').hidden,false);
+  assert.equal(find('#voice-panel').hidden,true);
+  assert.equal(find('#voice-nav').hidden,true);
   server.status='Guest';
   await refresh();
   assert.equal(find('#voice-panel').hidden,true);
