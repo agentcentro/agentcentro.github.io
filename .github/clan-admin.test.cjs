@@ -21,7 +21,9 @@ function browser(t) {
   w.fetch = async (url,options)=>{
     const body = JSON.parse(options.body);
     calls.push({url,method:options.method,headers:new Headers(options.headers),body});
-    members = members.filter(player=>player.id!==body.target);
+    if (['guest','restore'].includes(body.op)) {
+      members = members.map(player=>player.id===body.target ? {...player,status:body.op==='guest'?'Guest':'Approved'} : player);
+    } else members = members.filter(player=>player.id!==body.target);
     return Response.json({members});
   };
   for (const file of ['accounts.js','clan-admin.js']) {
@@ -49,11 +51,23 @@ test('Only an owner session loads clan controls and the owner cannot be targeted
   assert.deepEqual(rows.map(row=>row.querySelector('code').textContent),[approved.id,waiting.id]);
   assert.deepEqual(rows.map(row=>row.querySelector('[data-status]').textContent),['Approved','Waiting']);
   for (const row of rows) {
-    assert.deepEqual([...row.querySelectorAll('button')].map(b=>b.textContent),['Remove','Ban']);
+    assert.deepEqual([...row.querySelectorAll('button')].map(b=>b.textContent),['Make Guest','Remove','Ban']);
   }
   w.dispatchEvent(new w.Event('pagehide'));
   assert.equal(panel.hidden,true);
   assert.equal(panel.textContent,'');
+});
+
+test('Guest assignment and restoration keep the same player in Manage clan',async t=>{
+  const {w,panel,calls}=browser(t);
+  w.confirm=()=>true;
+  await w.showClanAdmin(owner);
+  for (const op of ['guest','restore']) {
+    await panel.querySelector('[data-op='+op+']').onclick();
+    assert.deepEqual(calls.at(-1).body,{op,target:approved.id});
+    assert.equal(panel.querySelector('[data-status]').textContent,op==='guest'?'Guest':'Approved');
+    assert.equal(panel.querySelector('code').textContent,approved.id);
+  }
 });
 
 test('Account refresh picks up approvals in the same session and preserves unchanged controls',async t=>{

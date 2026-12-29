@@ -32,6 +32,7 @@
   background: #ffb85b17;
 }
 #clan-admin span[data-status="Approved"] { background: #43dfa316; color: #83edbd; }
+#clan-admin span[data-status="Guest"] { background: #37373f; color: #eeeef5; }
 #clan-admin button {
   border: 1px solid #d9bcff40;
   border-radius: 10px;

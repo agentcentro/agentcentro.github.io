@@ -108,9 +108,9 @@ Supabase URL in `.github/approve.cjs` in sync with `accounts.js`.
 ### Door chat
 
 Open `/door` from Join Clan or Account. Old `/join#door` links redirect
-to the full page. New applicants sign in automatically. Guests cannot enter.
+to the full page. New applicants sign in automatically. Anonymous visitors cannot enter.
 
-- **@general** includes the original chat. Waiting and approved players can use it.
+- **@general** includes the original chat. Waiting, Guest and Approved players can use it.
 - **@Meeting-corridor** is restricted to approved members. Supabase checks
   the signed-in ID and username against the server's roster on every request.
 
@@ -157,7 +157,7 @@ server only serves the chat assets. Door needs the Supabase backend.
 The moderator needs a real Prestige PIN account with ID
 `3EPE-A88B-HUHY-2JP2`. A roster entry or browser-only receipt cannot sign in
 to Door. The function reads members.txt, decisions.txt and unauthID.html
-from main and caches them for 30 seconds. Waiting and approved players
+from main and caches them for 30 seconds. Waiting, Guest and Approved players
 can chat in general. Search covers the latest 60 visible posts in the
 selected topic. Door refreshes every 3.5 seconds while visible. Older
 posts remain stored in Supabase.
@@ -191,6 +191,12 @@ expires from the online list 45 seconds after its last check-in. Another
 active session keeps that player online. Apply
 `supabase/migrations/202612280010_door_presence.sql` after reactions and
 deploy the accounts function before publishing the pages.
+
+Apply `supabase/migrations/202612280011_guest_role.sql` after presence and
+redeploy accounts. Only the Owner can choose **Make Guest** from a post's
+menu or **Account → Manage clan**. Guest takes precedence over roster
+approval and limits the signed-in player to @general. **Restore status**
+uses the current roster. Neither action edits the application or lifts a block.
 
 The owner's **•••** menu also contains Reject and Ban. Both block
 that ID across sessions and hide its posts in both topics. A ban cannot

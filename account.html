@@ -6,7 +6,7 @@
   <title>My account | Prestige</title>
   <link rel="icon" href="assets/prestige-tab-32.png">
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="clan-admin.css?v=1">
+  <link rel="stylesheet" href="clan-admin.css?v=guest1">
   <style>
     [hidden] { display: none !important; }
     body { min-height: 100vh; background: radial-gradient(ellipse at top,#24183b,transparent 65%); }
@@ -39,6 +39,7 @@
     dd { margin: 10px 0 0; display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 700; }
     dd[data-state="Accepted"] { --dot: #44df88; }
     dd[data-state="Pending"] { --dot: #ffda43; }
+    dd[data-state="Guest"] { --dot: #c3c5d0; }
     dd[data-state="Rejected"], dd[data-state="BANNED!"] { --dot: #ff454f; }
     dd::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--dot,#9290a5);
       box-shadow: 0 0 14px color-mix(in srgb,var(--dot,#9290a5) 40%, transparent); }
@@ -100,8 +101,8 @@
       </div>
     </section>
   </main>
-  <script src="accounts.js?v=clan1"></script>
-  <script src="clan-admin.js?v=2"></script>
-  <script src="account.js?v=clan1"></script>
+  <script src="accounts.js?v=guest1"></script>
+  <script src="clan-admin.js?v=guest1"></script>
+  <script src="account.js?v=guest1"></script>
 </body>
 </html>

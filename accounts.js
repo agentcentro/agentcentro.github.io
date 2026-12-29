@@ -207,7 +207,7 @@ async function savedAccount({verify=false}={}) {
       if (identity.id !== saved.id) return {id:saved.id,expired:true};
     }
     const receipt = saved.key && await unlockReceipt(saved.id,null,saved.key).catch(()=>null);
-    return { ...receipt,id:identity.id,username:identity.username,token:saved.token,hasPassword:identity.hasPassword };
+    return { ...receipt,id:identity.id,username:identity.username,token:saved.token,hasPassword:identity.hasPassword,isGuest:identity.isGuest===true };
   }
   return saved?.key && unlockReceipt(saved.id,null,saved.key);
 }
@@ -301,5 +301,6 @@ async function membershipStatus(user) {
   if (!ids) throw new Error('Missing unauthorized IDs');
   if (ids.textContent.split(/\s+/).includes(user.id)) return 'BANNED!';
   if (decision === 'Rejected') return decision;
+  if (user.isGuest) return 'Guest';
   return await isApproved(user.id,user.username) ? 'Accepted' : 'Pending';
 }

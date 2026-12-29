@@ -17,7 +17,7 @@ async function setup(t) {
   const roster={[owner]:'Centroscape'};
   await db.exec('set role service_role');
   const handler=accountHandler('test',async q=>{
-    const rpc=({door:'prestige_door',presence:'prestige_presence',session:'prestige_session',redeem:'prestige_redeem'})[q.action] || 'prestige_account_request';
+    const rpc=({door:'prestige_door',clan:'prestige_clan',presence:'prestige_presence',session:'prestige_session',redeem:'prestige_redeem'})[q.action] || 'prestige_account_request';
     return (await db.query('select public.'+rpc+'($1::jsonb) as value',[JSON.stringify(q)])).rows[0].value;
   },async()=>roster);
   const call=(token,body,action='door')=>handler(new Request('https://example.com/'+action,{
@@ -536,4 +536,39 @@ test('Website presence expires by session and is limited to visible speakers',as
   assert.equal((await pulse(a)).status,401);
   await db.exec('set role anon');
   await assert.rejects(db.query("select public.prestige_presence('{}')"),/permission denied/);
+});
+
+test('Only Owner can assign and restore signed-in Guests, even with a roster approval',async t=>{
+  const {db,roster,join,call}=await setup(t);
+  await db.exec('reset role');
+  for (const file of fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql') && f>'202612270003_invites.sql').sort())
+    await db.exec(fs.readFileSync('supabase/migrations/'+file,'utf8'));
+  const admin=await join('Admin'), p=await join('Visitor');
+  await db.query("insert into prestige_account.accounts(id,username,verifier) values($1,'Centroscape','test')",[owner]);
+  await db.query('update prestige_account.sessions set id=$1 where id=$2',[owner,admin.id]);
+  await db.exec('set role service_role');
+  const change=(op,route='door',user=admin,target=p.id)=>call(user.token,{op,target},route);
+  for (const route of ['clan','door']) {
+    assert.equal((await change('guest',route,p)).status,403);
+    assert.equal((await change('guest',route,admin,owner)).status,403);
+  }
+  assert.equal((await change('guest','clan')).status,200);
+  const status=async()=> (await (await call(p.token,{op:'read'})).json()).status;
+  assert.equal(await status(),'Guest');
+  assert.equal((await (await call(p.token,{},'session')).json()).isGuest,true);
+  assert.equal((await change('restore')).status,200);
+  assert.equal(await status(),'Waiting');
+  roster[p.id]=p.username;
+  assert.equal((await change('guest')).status,200);
+  assert.equal((await change('restore','door',p)).status,403);
+  const sent=await (await call(p.token,{op:'send',text:'hello'})).json();
+  assert.equal(sent.messages[0].status,'Guest');
+  assert.equal(sent.moderator,false);
+  for (const op of ['read','send'])
+    assert.equal((await call(p.token,{op,topic:'meeting-corridor',text:'hello'})).status,403);
+  assert.equal((await change('restore','clan')).status,200);
+  assert.equal(await status(),'Approved');
+  assert.equal((await change('ban')).status,200);
+  assert.equal((await change('guest','clan')).status,404);
+  assert.equal((await call(p.token,{op:'read'})).status,403);
 });

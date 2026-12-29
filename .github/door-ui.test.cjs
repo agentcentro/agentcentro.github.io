@@ -259,6 +259,16 @@ test('Repeated posts leave the unsent draft intact during a server pause',async 
   assert.equal(find('#door-send').disabled,true);
 });
 
+test('Guest badges use the person icon and private chat stays locked',async t=>{
+  const {find,button,post}=await openDoor(t,'Guest');
+  assert.equal(button(meeting).disabled,true);
+  await post('Hey there');
+  for (const area of ['article','#door-user','#participants-list']) {
+    assert.equal(find(area+' .Guest').textContent,'Guest');
+    assert.equal(find(area+' .Guest use').getAttribute('href'),'#guest-user');
+  }
+});
+
 test('Presence switches without a new post and fails offline',async t=>{
   const {find,server,w,refresh,speak}=await openDoor(t,'Approved');
   speak(general,'Player','Approved','Hello');

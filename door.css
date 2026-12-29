@@ -247,6 +247,7 @@ article.continued summary { height: 24px; }
 .badge.sword-tag svg { color: #ff5664; width: 14px; height: 14px; }
 .badge.CoOwner { color: #89caff; }
 .badge.CoOwner svg { color: #58adff; }
+.badge.Guest, .badge.Guest svg { color: #e1e2ec; }
 #participants-list li:has(.badge.sword-tag) {
   display: grid; grid-template-columns: auto minmax(0,1fr) auto;
   row-gap: 3px; justify-items: start;

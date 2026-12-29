@@ -318,12 +318,15 @@
     return icon;
   }
 
-  function ownerBadge(user) {
-    const badge = user.isOwner ? element('span','Owner','badge sword-tag Owner') :
+  function roleBadge(user) {
+    const guest = user.status==='Guest';
+    if (!guest && !user.isOwner && !user.isCoOwner) return element('span',user.status,'badge '+user.status);
+    const badge = guest ? element('span','Guest','badge sword-tag Guest') :
+      user.isOwner ? element('span','Owner','badge sword-tag Owner') :
       element('span','Co-owner','badge sword-tag CoOwner');
     const sword = document.createElementNS('http://www.w3.org/2000/svg','svg');
     const icon = document.createElementNS(sword.namespaceURI,'use');
-    icon.setAttribute('href','#owner-sword');
+    icon.setAttribute('href',guest ? '#guest-user' : '#owner-sword');
     sword.setAttribute('aria-hidden','true');
     sword.append(icon);
     badge.prepend(sword);
@@ -345,7 +348,7 @@
     }
     row.append(title);
     if (inChat && name!==user.username) row.append(element('small','@'+user.username,'handle'));
-    row.append(user.isOwner || user.isCoOwner ? ownerBadge(user) : element('span',user.status,'badge '+user.status));
+    row.append(roleBadge(user));
     return row;
   }
 
@@ -358,7 +361,7 @@
       if (!speakers.has(key)) speakers.set(key,user);
     }
     list.replaceChildren();
-    for (const status of ['Approved','Waiting']) {
+    for (const status of ['Approved','Guest','Waiting']) {
       const group = [...speakers.values()].filter(user=>user.status===status);
       if (!group.length) continue;
       list.append(element('h3',status+' — '+group.length));
@@ -369,7 +372,7 @@
         item.title = '@'+user.username;
         item.style.setProperty('--hue',hue(user.username));
         item.append(avatar(user.username,custom?.avatar,user.speaker),element('strong',custom?.displayName || user.username));
-        if (user.isOwner || user.isCoOwner) item.append(ownerBadge(user));
+        if (user.isOwner || user.isCoOwner || status==='Guest') item.append(roleBadge(user));
         if (user===player) item.append(element('small','You'));
         names.append(item);
       }
@@ -442,6 +445,10 @@
       const target = message.id;
       if (moderate) {
         const muted = historyData.mutedPlayers?.some(user=>user.id===target);
+        const guest = message.status==='Guest';
+        action(guest?'Restore status':'Make Guest',{op:guest?'restore':'guest',target},
+          guest ? 'Restore the current clan status for '+who+'? Approved players regain access to @Meeting-corridor.'
+            : 'Make '+who+' a Guest? They can chat in @general only. Their application stays on file.');
         action(muted?'Unmute':'Mute',{op:muted?'unmute':'mute',target},
           muted ? '' : 'Mute '+who+' in both rooms until you unmute them?');
       }
@@ -631,7 +638,7 @@
         showAttachment();
         return update();
       }
-      if (response.status===404 && ['react','delete','delete_image','mute','unmute'].includes(payload.op)) {
+      if (response.status===404 && ['react','delete','delete_image','mute','unmute','guest','restore'].includes(payload.op)) {
         note.textContent = 'That post or player is no longer available.';
         return;
       }

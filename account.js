@@ -193,7 +193,7 @@
     }
   };
   if (updates) updates.onmessage = () => { forgetPin(); load(); };
-  watchPending(() => !refresh.disabled && ['Pending','Accepted','Status unavailable'].includes(status.dataset.state), load);
+  watchPending(() => !refresh.disabled && ['Pending','Guest','Accepted','Status unavailable'].includes(status.dataset.state), load);
   window.addEventListener('pageshow', event => { if (event.persisted) load(); });
   async function openAccount() {
     if (!location.hash?.startsWith('#welcome=')) return load();

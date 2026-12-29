@@ -49,6 +49,12 @@
       badge.dataset.status = member.status;
       player.append(element('strong','@'+member.username),badge,element('code',member.id));
       const controls = element('div');
+      const guest = member.status==='Guest';
+      const role = guest ? 'restore' : 'guest';
+      const change = button(guest ? 'Restore status' : 'Make Guest',()=>request(role,member));
+      change.dataset.op = role;
+      change.setAttribute('aria-label',change.textContent+' · @'+member.username);
+      controls.append(change);
       for (const op of ['remove','ban']) {
         const label = op==='ban' ? 'Ban' : 'Remove';
         const action = button(label,()=>request(op,member));
@@ -62,7 +68,11 @@
 
     async function request(op,member,background=false) {
       if (active!==view || (pending && (background || !pending.background))) return;
-      if (member) {
+      if (op==='guest' || op==='restore') {
+        const who = '@'+member.username+' ('+member.id+')';
+        if (!confirm(op==='guest' ? 'Make '+who+' a Guest? They can chat in @general only. Their application stays on file.'
+          : 'Restore the current clan status for '+who+'? Approved players regain access to @Meeting-corridor.')) return;
+      } else if (member) {
         const action = op==='ban' ? 'Ban' : 'Remove';
         const effect = op==='ban'
           ? 'They will lose access to the clan and Door. This username cannot reapply.'
@@ -97,7 +107,8 @@
           list.replaceChildren(...players.map(row));
           snapshot = next;
         }
-        notice.textContent = member
+        notice.textContent = op==='guest' ? '@'+member.username+' is now a Guest.'
+          : op==='restore' ? 'Restored the clan status for @'+member.username+'.' : member
           ? '@'+member.username+(op==='ban' ? ' was banned from the clan.' : ' was removed from the clan.')
           : '';
         if (!players.length) notice.textContent += ' No other players to manage.';

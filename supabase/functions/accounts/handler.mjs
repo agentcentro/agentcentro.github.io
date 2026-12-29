@@ -164,7 +164,7 @@ export function accountHandler(secret,rpc,roster) {
               q.emoji=data.emoji.replace('\uFE0F','');
               q.active=data.active;
             }
-          } else if ((clan ? ['ban','remove'] : ['ban','reject','mute','unmute']).includes(data?.op)) {
+          } else if (['guest','restore'].includes(data?.op) || (clan ? ['ban','remove'] : ['ban','reject','mute','unmute']).includes(data?.op)) {
             if (typeof data.target!=='string' || !/^(?:[A-Z0-9]{4}-){3}[A-Z0-9]{4}$/.test(data.target)) return reply(400);
             q.target=data.target;
           } else if (data?.op!==(clan?'list':'read')) return reply(400);
