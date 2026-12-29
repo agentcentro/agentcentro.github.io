@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="door.css?v=bell1">
+  <link rel="stylesheet" href="door.css?v=rail2">
   <link rel="stylesheet" href="door-links.css?v=chat4">
   <link rel="stylesheet" href="door-gifs.css?v=chat4">
   <link rel="stylesheet" href="door-profile.css?v=chat4">
@@ -73,17 +73,11 @@
   <div id="shade" hidden></div>
   <aside id="sidebar" aria-label="Door navigation">
     <nav class="rail" aria-label="Prestige">
-      <a href="/" aria-label="Prestige home" title="Prestige home"><img src="assets/prestige-tab-32.png" alt=""></a>
+      <span class="rail-logo"><img src="assets/prestige-tab-32.png" alt="Prestige"></span>
       <hr>
       <button id="current-server" aria-label="Door channels" title="Door channels" aria-current="page">
         <svg aria-hidden="true"><use href="#door-icon"/></svg>
       </button>
-      <a href="/clanID" title="Clan IDs" aria-label="Clan IDs">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8.5" cy="10" r="2"/><path d="M5 16q3-5 7 0m3-6h4m-4 4h3"/></svg>
-      </a>
-      <a class="exit" href="/join" title="Leave Door" aria-label="Back to Join Clan">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/></svg>
-      </a>
     </nav>
     <div class="channels">
       <div class="banner">
@@ -107,9 +101,6 @@
         <button class="icon" type="button" id="door-bell" aria-label="Chat notifications" aria-pressed="false" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#bell"/><path class="bell-slash" d="M3 3l18 18"/></svg>
         </button>
-        <a class="icon" href="/account" aria-label="Account settings" title="Account settings">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 .7-2h4.6l.7 2 2.1 1.2 2.1-.4 2.3 4-1.6 1.6v3.2l1.6 1.6-2.3 4-2.1-.4L15 20l-.7 2H9.7L9 20l-2.1-1.2-2.1.4-2.3-4 1.6-1.6v-3.2L2.5 8.8l2.3-4 2.1.4Z"/><circle cx="12" cy="12" r="3.3"/></svg>
-        </a>
       </div>
     </div>
   </aside>
