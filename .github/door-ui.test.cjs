@@ -69,6 +69,42 @@ async function openDoor(t,status,configure=()=>{}) {
   return {w,find,button,input,server,requests,type,post,select,refresh,speak};
 }
 
+test('Meeting voice stays connected across text channels until Leave in General',async t=>{
+  const ops=[];
+  const track={readyState:'live',stop(){this.readyState='ended';}};
+  const {find,select,post}=await openDoor(t,'Approved',w=>{
+    w.RTCPeerConnection=class {};
+    w.navigator.mediaDevices={getUserMedia:async()=>({
+      getAudioTracks:()=>[track],getTracks:()=>[track]
+    })};
+    const chat=w.fetch;
+    w.fetch=async(url,options)=>{
+      if(!url.endsWith('/voice')) return chat(url,options);
+      ops.push(JSON.parse(options.body).op);
+      return Response.json({call:'abc',peers:[]});
+    };
+  });
+  await select(meeting);
+  await find('#voice-join').onclick();
+  find('#voice-mic').click();
+  await tick();
+  await select(general);
+  await post('Still here');
+  assert.equal(track.enabled,true);
+  assert.equal(track.readyState,'live');
+  assert.equal(find('#voice-panel').hidden,false);
+  find('#voice-mic').click();
+  await tick();
+  await select(meeting);
+  await select(general);
+  assert.equal(track.enabled,false);
+  assert.deepEqual(ops,['join','poll','poll']);
+  find('#voice-leave').click();
+  assert.equal(ops.at(-1),'leave');
+  assert.equal(track.readyState,'ended');
+  assert.equal(find('#voice-panel').hidden,true);
+});
+
 test('The participant panel toggles locally without opening another chat',async t=>{
   const {find,requests}=await openDoor(t,'Approved');
   const toggle=find('#participants-toggle');

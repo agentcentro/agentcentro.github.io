@@ -236,7 +236,7 @@
   }
 
   function select(next) {
-    voice.reset();
+    voice.selectTopic(next);
     topic = next;
     const privateRoom = topic==='meeting-corridor';
     const label = privateRoom ? '@Meeting-corridor' : '@general';
@@ -270,6 +270,7 @@
   }
 
   function reset() {
+    voice.reset();
     alerts.reset();
     pauseSending(0);
     clearTimeout(timer);
@@ -632,6 +633,7 @@
           return;
         }
         if (response.status===403 && reason?.code==='approval_required' && topic==='meeting-corridor') {
+          voice.reset();
           request = null;
           player = null;
           drafts.delete(topic);

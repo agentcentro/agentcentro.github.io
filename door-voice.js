@@ -4,7 +4,7 @@ window.createDoorVoice = function (avatar) {
   const status=find('status'), members=find('members'), play=find('play');
   const supported=!!(window.RTCPeerConnection && navigator.mediaDevices?.getUserMedia);
   const roster=find('roster');
-  let current, token, self;
+  let current, token, self, inMeeting=false;
   const people=new Map();
   const hint='Join muted. Peer-to-peer audio may reveal your IP to others in the call.';
 
@@ -103,6 +103,7 @@ window.createDoorVoice = function (avatar) {
       if (call.id) request(call,'leave').catch(()=>{});
     }
     panel.dataset.joined=find('room').dataset.joined='false';
+    if (!inMeeting) panel.hidden=true;
     join.hidden=false;
     mic.hidden=leave.hidden=play.hidden=true;
     status.textContent=message;
@@ -328,6 +329,10 @@ window.createDoorVoice = function (avatar) {
   };
   leave.onclick=()=>stop();
 
+  function selectTopic(topic) {
+    inMeeting=topic==='meeting-corridor';
+    if (!inMeeting && !current) panel.hidden=true;
+  }
   function reset() {
     token=null;
     people.clear();
@@ -336,20 +341,21 @@ window.createDoorVoice = function (avatar) {
   }
   function access(player,topic,sessionToken,participants=[],profiles) {
     if (player.status!=='Approved') return reset();
+    selectTopic(topic);
     find('nav').hidden=false;
-    if (topic!=='meeting-corridor') return;
+    if (!inMeeting && !current) return;
     token=sessionToken;
     self=player;
     people.clear();
     for (const person of [...participants,player]) {
       if (person.speaker) people.set(person.speaker,profiles.get(person.profileId));
     }
-    if (panel.hidden || player.muted || join.disabled) {
+    if (player.muted || (!current && (panel.hidden || join.disabled))) {
       stop(player.muted ? 'You are muted in Door.' : supported ? hint : 'Voice needs a browser with microphone access over HTTPS.');
     }
     join.disabled=!supported || player.muted;
-    panel.hidden=false;
+    panel.hidden=!inMeeting && !current;
     if (current?.id) describe(current);
   }
-  return {access,reset};
+  return {access,reset,selectTopic};
 };
