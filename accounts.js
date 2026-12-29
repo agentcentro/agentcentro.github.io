@@ -218,6 +218,11 @@ async function pinRequest(action,data,headers={}) {
     signal:AbortSignal.timeout(10000)
   }).catch(()=>null);
   if (response?.status === 429) throw Error('Too many attempts. Please wait before trying again.');
+  if (response?.status === 423) {
+    const error = Error('This account is already signed in. Sign out in the original browser first, or wait for its 30-day session to expire.');
+    error.code = 'session_active';
+    throw error;
+  }
   if (action==='register' && response?.status===403) throw Error('This Roblox username is banned from the clan.');
   if (action==='redeem') {
     if (response?.status === 409) throw Error('This link belongs to another player. Open it in their browser or sign out first.');
@@ -242,15 +247,41 @@ async function createAccountPassword(password,id) {
   return pinRequest('password',{id,password},accountHeaders(saved.token,id));
 }
 
+async function releaseSession(user) {
+  if (!user?.token) return;
+  const response = await fetch(accountApi+'/logout',{
+    method:'POST',headers:accountHeaders(user.token,user.id),signal:AbortSignal.timeout(8000)
+  });
+  if (!response.ok && response.status!==401) throw Error('Could not sign out.');
+}
+
+async function saveLogin(user) {
+  const previous = await session('get').catch(()=>null);
+  try {
+    if (previous?.token && previous.token!==user.token && previous.expires>Date.now()) {
+      await releaseSession(previous);
+    }
+    await session('put',user);
+  } catch (error) {
+    // A failed storage write must not reserve a browser slot for 30 days.
+    await releaseSession(user).catch(()=>{});
+    throw error;
+  }
+}
+
 async function joinWithPin(application) {
   const pending = localStorage.getItem(pendingKey);
   if (pending) return {id:pending,pending:true};
   const user = await pinRequest('register',{username:application.username});
-  const result = await registerReceipt({...application,id:user.id,password:user.receiptSecret});
-  if (!result.created) return result;
+  let result;
+  try {
+    result = await registerReceipt({...application,id:user.id,password:user.receiptSecret});
+  } finally {
+    if (!result?.created) await releaseSession(user).catch(()=>{});
+  }
   let signedIn = false;
   try {
-    await session('put',{...user,sessionKey:result.sessionKey});
+    await saveLogin({...user,sessionKey:result.sessionKey});
     signedIn = true;
     if (typeof BroadcastChannel === 'function') {
       const changes = new BroadcastChannel('prestige.login');
@@ -272,6 +303,7 @@ async function signInWithPin(id,value) {
     const user = await pinRequest('login',isPin ? {id,pin} : {id,password:value});
     return accountSession(user);
   } catch (error) {
+    if (error.code==='session_active') throw error;
     // Old drafts can still open offline, without creating a server session.
     if (!isPin && value.length>=12 && localStorage.getItem(receiptKey(id))) {
       const receipt=await unlockReceipt(id,value).catch(()=>null);

@@ -52,13 +52,19 @@ cannot register accounts or verify PINs. Join creates an account, signs the
 applicant in for 30 days, and shows a private four-character PIN once.
 Choose **Create password** on Join or Account in the same browser to set
 an optional 15–128 character password. No invitation or PIN entry is needed
-while signed in. On another device use the ID and PIN or password at /account.
-Password creation keeps
-the current session, signs out other devices and cancels unused sign-in
+while signed in. Sign out on Account before switching browsers or devices.
+Password creation keeps the current session and cancels unused sign-in
 links for that ID. Both the PIN and the password then work with the ID.
 The original browser keeps
 the encrypted application draft. Existing password-based receipts still
 work locally to open application drafts. They do not authenticate to Supabase.
+
+Apply `supabase/migrations/202612280012_single_session.sql` after the Guest
+role in one transaction. It keeps the oldest unexpired login per account.
+Tabs on the same origin and browser profile share the session. New PIN,
+password and invite sign-ins return HTTP 423 while a session exists. Closing
+tabs, going offline or clearing browser storage does not release it. If the
+original browser is lost, the login expires 30 days after sign-in.
 
 ### Connecting older accounts
 
@@ -186,9 +192,8 @@ badge migration and deploy the updated accounts function.
 
 Door shows a green dot for recent topic participants active on any visible
 Prestige page. Signed-in pages check in about every 20 seconds until five
-minutes of inactivity. A gray ring means offline or unknown. Each session
-expires from the online list 45 seconds after its last check-in. Another
-active session keeps that player online. Apply
+minutes of inactivity. A gray ring means offline or unknown. The dot goes
+gray 45 seconds after the last check-in from any tab. Apply
 `supabase/migrations/202612280010_door_presence.sql` after reactions and
 deploy the accounts function before publishing the pages.
 

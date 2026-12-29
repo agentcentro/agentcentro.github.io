@@ -62,7 +62,7 @@
       <p id="notice" role="status">Opening your account…</p>
       <button class="button secondary" id="use-pin" hidden>Use a PIN or password</button>
       <form id="login" method="post" hidden>
-        <p id="login-intro">Joining signs you in automatically. To create a password, open Account in the browser where you joined. On another device, use your ID and PIN below.</p>
+        <p id="login-intro">Joining signs you in automatically. Only one browser can stay signed in. To switch devices, sign out in the original browser first.</p>
         <label for="member-id">Prestige ID</label>
         <input id="member-id" autocomplete="username" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" required>
         <label for="member-password">Password or PIN</label>
@@ -86,6 +86,7 @@
           <button class="button secondary" id="logout">Sign out</button>
         </div>
         <section id="clan-admin" hidden></section>
+        <p>Sign out before switching browsers or devices. Closing this tab keeps you signed in for up to 30 days.</p>
         <form id="create-password" method="post" aria-labelledby="create-title" hidden>
           <h2 id="create-title">Create password</h2>
           <p id="password-guide">Choose 15 to 128 characters. Spaces are allowed, and capitalization matters.</p>
@@ -94,15 +95,15 @@
           <input type="password" id="new-password" autocomplete="new-password" aria-describedby="password-guide password-status" required>
           <label for="confirm-password">Confirm password</label>
           <input type="password" id="confirm-password" autocomplete="new-password" aria-describedby="password-status" required>
-          <p>Your PIN will still work. Saving signs you out on other devices.</p>
+          <p>Your PIN will still work. You’ll stay signed in here.</p>
           <button id="save-password" class="button primary" type="submit">Create password</button>
         </form>
         <p id="password-status" role="status" aria-live="polite"></p>
       </div>
     </section>
   </main>
-  <script src="accounts.js?v=guest1"></script>
+  <script src="accounts.js?v=single1"></script>
   <script src="clan-admin.js?v=guest1"></script>
-  <script src="account.js?v=guest1"></script>
+  <script src="account.js?v=single1"></script>
 </body>
 </html>

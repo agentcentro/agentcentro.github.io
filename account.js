@@ -164,7 +164,7 @@
       const raw = member.value.trim().toUpperCase();
       const id = /^[A-Z0-9]{16}$/.test(raw) ? raw.match(/.{4}/g).join('-') : raw;
       const user = await signInWithPin(id,password.value);
-      await session('put',user);
+      await saveLogin(user);
       updates?.postMessage('changed');
       form.reset();
       await load();
@@ -177,19 +177,22 @@
     }
   };
   refresh.onclick = load;
-  find('#logout').onclick = async () => {
+  const logout = find('#logout');
+  logout.onclick = async () => {
+    if (logout.disabled) return;
+    logout.disabled = true;
     try {
       const saved = await session('get');
+      await releaseSession(saved);
       await session('delete');
       window.showClanAdmin?.(null);
-      if (saved?.token) await fetch(accountApi+'/logout',{
-        method:'POST',headers:accountHeaders(saved.token,saved.id),signal:AbortSignal.timeout(3000)
-      }).catch(()=>null);
       updates?.postMessage('changed');
       location.replace('/');
     } catch {
       find('#notice').hidden = false;
-      find('#notice').textContent = 'Sign-out failed. Allow site storage and try again.';
+      find('#notice').textContent = 'Could not confirm sign-out. Check your connection and browser storage, then try again.';
+    } finally {
+      logout.disabled = false;
     }
   };
   if (updates) updates.onmessage = () => { forgetPin(); load(); };
@@ -207,7 +210,7 @@
       generated.textContent = user.pin;
       owner.textContent = user.id;
       panel.hidden = false;
-      await session('put',await accountSession(user));
+      await saveLogin(await accountSession(user));
       updates?.postMessage('changed');
       await load();
     } catch (error) {

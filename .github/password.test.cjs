@@ -73,11 +73,11 @@ test('Prestige password setup and login through the Edge handler', async t=>{
     assert.equal((await set(await join('Maximum'),maximum)).status,200);
   });
 
-  await t.test('Setup preserves this session and invalidates other sessions and unused links',async()=>{
+  await t.test('Setup preserves the only session and invalidates unused links',async()=>{
     const player=await join('Setup');
     const {id,pin,token}=player;
     const second=await call('login',{id,pin});
-    assert.equal(second.status,200);
+    assert.equal(second.status,423);
     const code=randomBytes(32).toString('base64url');
     const hash=createHmac('sha256',secret).update('invite:'+code).digest('hex');
     await db.exec('reset role');
@@ -85,10 +85,13 @@ test('Prestige password setup and login through the Edge handler', async t=>{
     await db.exec('set role service_role');
     assert.deepEqual(await set(player),{status:200,data:{hasPassword:true}});
     assert.equal((await session(token)).data.hasPassword,true);
-    assert.equal((await session(second.data.token)).status,401);
+    assert.equal(second.data?.token,undefined);
     assert.equal((await call('redeem',{code})).status,401);
     assert.equal((await set(player,'Another password choice')).status,409);
     assert.equal((await call('login',{id,password:password.toLowerCase()})).status,401);
+    assert.equal((await call('login',{id,password})).status,423);
+    await call('logout',{},token);
+    assert.equal((await session(token)).status,401);
     const login=await call('login',{id,password});
     assert.equal(login.status,200);
     assert.equal(login.data.id,id);
@@ -96,6 +99,8 @@ test('Prestige password setup and login through the Edge handler', async t=>{
     assert.equal(login.data.pin,undefined);
     assert.notEqual(login.data.token,token);
     assert.equal((await call('door',{op:'read'},login.data.token)).status,200);
+    assert.equal((await call('login',{id,pin})).status,423);
+    await call('logout',{},login.data.token);
     assert.equal((await call('login',{id,pin})).status,200);
     await db.exec('reset role');
     const row=(await db.query('select * from prestige_account.accounts where id=$1',[id])).rows[0];

@@ -84,6 +84,17 @@ function browser(t, initial, {blocked=false}={}) {
   return {page,calls,current:()=>saved};
 }
 
+test('Failed sign-out keeps the session available for retry',async t=>{
+  const b=browser(t,connected);
+  const page=await b.page('account');
+  const w=page('#logout').ownerDocument.defaultView;
+  w.fetch=async()=>new Response(null,{status:503});
+  await page('#logout').onclick();
+  assert.equal(b.current().token,connected.token);
+  assert.equal(page('#logout').disabled,false);
+  assert.match(page('#notice').textContent,/confirm sign-out/);
+});
+
 test('A saved Supabase login opens Account and Door without a second PIN',async t=>{
   const b = browser(t,connected);
   const account = await b.page('account');

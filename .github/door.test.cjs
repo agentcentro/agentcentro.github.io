@@ -538,6 +538,46 @@ test('Website presence expires by session and is limited to visible speakers',as
   await assert.rejects(db.query("select public.prestige_presence('{}')"),/permission denied/);
 });
 
+test('One session keeps the oldest valid login and blocks PIN, password and invite until logout or expiry',async t=>{
+  const {db,join,call}=await setup(t);
+  await db.exec('reset role');
+  for (const file of fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql') && f>'202612270003_invites.sql' && f<'202612280012').sort())
+    await db.exec(fs.readFileSync('supabase/migrations/'+file,'utf8'));
+  const p=await join('FirstBrowser'), id=p.id;
+  const check=async token=>(await call(token,{},'session')).status;
+  const login=()=>call('',{id,pin:p.pin},'login');
+  await db.query("update prestige_account.sessions set expires=now()+interval '1 day' where id=$1",[id]);
+  const other=await (await login()).json();
+  await db.query("insert into prestige_account.sessions(hash,id,expires) values('stale',$1,now()-interval '1 day')",[id]);
+  await db.exec(fs.readFileSync('supabase/migrations/202612280012_single_session.sql','utf8'));
+  await db.exec('set role service_role');
+  assert.equal(await check(p.token),200);
+  assert.equal(await check(other.token),401);
+  assert.equal((await login()).status,423);
+  const password='Only one browser at a time';
+  assert.equal((await call(p.token,{id,password},'password')).status,200);
+  assert.equal((await call('',{id,password},'login')).status,423);
+  assert.equal((await call('',{id,password:password+'!'},'login')).status,401);
+  const code=randomBytes(32).toString('base64url');
+  await db.exec('reset role');
+  await db.query("insert into prestige_account.invites(hash,id,expires) values($1,$2,now()+interval '1 hour')",[createHmac('sha256','test').update('invite:'+code).digest('hex'),id]);
+  await db.exec('set role service_role');
+  assert.equal((await call('',{code},'redeem')).status,423);
+  assert.equal((await call(p.token,{op:'read'})).status,200);
+  await call(p.token,{},'logout');
+  const attempts=await Promise.all([login(),login()]);
+  assert.deepEqual(attempts.map(r=>r.status).sort(),[200,423]);
+  const current=await attempts.find(r=>r.ok).json();
+  await db.exec('reset role');
+  await db.query("update prestige_account.sessions set expires=now()-interval '1 second' where id=$1",[id]);
+  await db.exec('set role service_role');
+  assert.equal((await call('',{id,password},'login')).status,200);
+  assert.equal(await check(current.token),401);
+  const fresh=await join('AutoLogin');
+  assert.equal(await check(fresh.token),200);
+  assert.equal((await call('',{id:fresh.id,pin:fresh.pin},'login')).status,423);
+});
+
 test('Only Owner can assign and restore signed-in Guests, even with a roster approval',async t=>{
   const {db,roster,join,call}=await setup(t);
   await db.exec('reset role');

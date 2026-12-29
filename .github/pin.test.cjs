@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const {once} = require('node:events');
 const {openAccounts} = require('../account-server.cjs');
 
-test('Join remembers the username and a fresh browser signs in with only ID and PIN', async t => {
+test('Join reserves one session until sign-out for PIN and password logins', async t => {
   const vm = require('node:vm');
   const fs = require('node:fs');
   const {server} = openAccounts(':memory:',()=>new Map());
@@ -36,6 +36,14 @@ test('Join remembers the username and a fresh browser signs in with only ID and 
   assert.equal(user.receiptSecret,undefined);
   assert.equal((await original.joinWithPin({username:'SomeoneElse'})).pending,true);
   const second = browser();
+  const password='A test password with spaces!';
+  await assert.rejects(second.signInWithPin(signup.id,signup.pin),/already signed in/);
+  assert.equal((await original.savedAccount({verify:true})).hasPassword,false);
+  await original.createAccountPassword(password,signup.id);
+  assert.equal((await original.savedAccount({verify:true})).hasPassword,true);
+  await assert.rejects(original.createAccountPassword(password,signup.id),/already/);
+  await assert.rejects(second.signInWithPin(signup.id,password),/already signed in/);
+  await original.releaseSession(user);
   const login = await second.signInWithPin(signup.id,signup.pin.toUpperCase());
   await second.session('put',login);
   const restored = await second.savedAccount();
@@ -43,14 +51,13 @@ test('Join remembers the username and a fresh browser signs in with only ID and 
   assert.equal(restored.id,user.id);
   assert.notEqual(restored.token,user.token);
   assert.equal(restored.description,undefined);
-  const password='A test password with spaces!';
-  assert.equal((await original.savedAccount({verify:true})).hasPassword,false);
-  await original.createAccountPassword(password,signup.id);
-  assert.equal((await original.savedAccount({verify:true})).hasPassword,true);
-  assert.equal((await second.savedAccount({verify:true})).expired,true);
-  await assert.rejects(original.createAccountPassword(password,signup.id),/already/);
+  assert.equal((await original.savedAccount({verify:true})).expired,true);
   const fresh=browser();
   await assert.rejects(fresh.signInWithPin(signup.id,password.toLowerCase()),/Check your Prestige/);
+  await second.releaseSession(login);
+  const blocked=browser();
+  blocked.session=async action=>{if (action==='put') throw Error('Storage blocked');};
+  await assert.rejects(blocked.saveLogin(await blocked.signInWithPin(signup.id,password)),/Storage blocked/);
   assert.equal((await fresh.signInWithPin(signup.id,password)).username,'Member1');
-  assert.equal((await fresh.signInWithPin(signup.id,signup.pin)).username,'Member1');
+  await assert.rejects(fresh.signInWithPin(signup.id,signup.pin),/already signed in/);
 });

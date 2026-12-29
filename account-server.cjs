@@ -60,7 +60,14 @@ function openAccounts(file, getMembers = roster) {
     CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, id TEXT, expires INTEGER);
     CREATE TABLE IF NOT EXISTS passwords (id TEXT PRIMARY KEY REFERENCES accounts(id),
       salt BLOB NOT NULL, verifier BLOB NOT NULL);
-    CREATE INDEX IF NOT EXISTS devices ON sessions(id);
+    BEGIN IMMEDIATE;
+    DELETE FROM sessions WHERE expires<=unixepoch()*1000;
+    DELETE FROM sessions WHERE rowid IN (
+      SELECT rowid FROM (SELECT rowid,row_number() OVER (PARTITION BY id ORDER BY expires,rowid) AS n FROM sessions)
+      WHERE n>1
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS one_session_per_player ON sessions(id);
+    COMMIT;
   `);
   function setPin(id,username) {
     const pair = () => randomInt(10) + String.fromCharCode(97 + randomInt(26));
@@ -80,7 +87,7 @@ function openAccounts(file, getMembers = roster) {
     const token = randomBytes(32).toString('base64url');
     db.prepare('DELETE FROM sessions WHERE expires<=?').run(Date.now());
     const expires = Date.now()+30*86400000;
-    db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(digest(token),id,expires);
+    if (!db.prepare('INSERT INTO sessions VALUES(?,?,?) ON CONFLICT(id) DO NOTHING').run(digest(token),id,expires).changes) return null;
     return {id,username,token,expires,receiptSecret:mac('receipt:'+id).toString('hex')};
   }
   const getSession = db.prepare(`SELECT a.id,a.username,s.expires,p.id IS NOT NULL AS hasPassword
@@ -179,7 +186,8 @@ function openAccounts(file, getMembers = roster) {
           return reply(delay ? 429 : 401);
         }
         db.prepare('UPDATE accounts SET failures=0,retry=0 WHERE id=?').run(id);
-        return reply(200,signIn(id,user.username));
+        const login = signIn(id,user.username);
+        return login ? reply(200,login) : reply(423);
       }
       if (req.method === 'GET' && servePage(req,res)) return;
       return reply(404);
