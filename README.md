@@ -1,5 +1,18 @@
 # agentcentro.github.io
 
+## Door notifications
+
+After sign-in, choose **Turn on** and allow site notifications. The bell beside
+Account settings toggles alerts for this account in the current browser. A red
+slashed bell means muted. On mobile, open the channels drawer to find it.
+
+Door alerts on new messages from other people in the open channel, at most
+once every 20 seconds. The browser may require a tap before playing audio.
+System banners omit message contents. Alerts depend on an open, running Door
+tab and may pause when a device suspends it. No push subscription is stored.
+On iOS or iPadOS, add Door to the Home Screen and open it there for notification
+support. Sound-only mode is available when system notifications are blocked.
+
 ## Special chat roles
 
 Apply `supabase/migrations/202612280013_special_roles.sql` after the single-session

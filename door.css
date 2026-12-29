@@ -115,6 +115,23 @@ small { font-size: 13px; color: var(--muted); font-weight: 500; }
 #door-user .identity { min-width: 0; flex-direction: column; align-items: start; gap: 2px; }
 #door-user strong { max-width: 100%; font-size: 13px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .account-bar a.icon { margin-left: auto; }
+#door-bell[aria-pressed=true] .bell-slash { display: none; }
+#door-bell[aria-pressed=false] { color: #ff646e; }
+#door-bell .bell-slash { stroke-width: 2.5; }
+#alert-offer, #alert-feedback {
+  background: #251e38; border-bottom: 1px solid #c8a3ff29;
+  padding: 12px var(--gutter); font-size: 14px;
+}
+#alert-offer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#alert-offer svg { color: #d4baff; margin-right: 4px; }
+#alert-offer div { flex: 1 1 220px; }
+#alert-offer small { display: block; margin-top: 2px; color: #cec5df; }
+#alert-offer button { padding: 9px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; }
+#alert-enable { background: #7145c2; color: #fff; }
+#alert-dismiss { color: #d6cce9; }
+#alert-offer button:hover { background: #54378a; }
+#alert-feedback { color: #e6dbff; }
+.account-bar .badge.sword-tag { max-width: 100%; overflow: hidden; white-space: nowrap; }
 #shade,#close-sidebar,#sidebar-toggle,#close-participants { display: none; }
 
 /* Channel header */

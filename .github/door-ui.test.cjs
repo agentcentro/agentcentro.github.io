@@ -7,7 +7,7 @@ const tick = () => new Promise(resolve=>setImmediate(resolve));
 const general = 'general';
 const meeting = 'meeting-corridor';
 
-async function openDoor(t,status) {
+async function openDoor(t,status,configure=()=>{}) {
   const {window:w}=new JSDOM(fs.readFileSync('door.html','utf8'),{
     url:'https://prestigeclan.com/door',runScripts:'outside-only',pretendToBeVisual:true
   });
@@ -63,7 +63,8 @@ async function openDoor(t,status) {
     w.dispatchEvent(new w.Event('focus'));
     await tick();
   }
-  for (const script of ['door-profile','door-links','door-gifs','door-reactions','door']) w.eval(fs.readFileSync(script+'.js','utf8'));
+  configure(w);
+  for (const script of ['door-profile','door-links','door-gifs','door-reactions','door-notifications','door']) w.eval(fs.readFileSync(script+'.js','utf8'));
   await tick();
   return {w,find,button,input,server,requests,type,post,select,refresh,speak};
 }
@@ -343,4 +344,102 @@ test('Only visible active pages send presence and activity resumes after idle',a
   assert.equal(hits.length,2);
   w.document.dispatchEvent(new w.Event('pointerdown'));await tick();
   assert.equal(hits.length,3);
+});
+
+function notificationBrowser(w,permission='default') {
+  const calls={sounds:0,requests:0,alerts:[]};
+  w.AudioContext=class {
+    state='running';
+    currentTime=0;
+    createOscillator(){return {frequency:{setValueAtTime(){}},connect(){},start(){calls.sounds++;},stop(){}};}
+    createGain(){return {connect(){},gain:{setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}}};}
+  };
+  w.Notification=class {
+    static permission=permission;
+    static async requestPermission(){calls.requests++;this.permission='granted';return this.permission;}
+    constructor(title,options){calls.alerts.push({title,options});}
+    close(){}
+  };
+  return calls;
+}
+
+test('Door requests permission on opt-in, skips own messages, limits alerts and remembers mute',async t=>{
+  let calls;
+  const {w,find,speak,post,refresh}=await openDoor(t,'Guest',w=>{calls=notificationBrowser(w);});
+  const bell=find('#door-bell');
+  assert.equal(find('#alert-offer').hidden,false);
+  assert.equal(calls.requests,0);
+  find('#alert-enable').click();
+  await tick();
+  assert.equal(calls.requests,1);
+  assert.equal(bell.getAttribute('aria-pressed'),'true');
+  await post('My own post');
+  assert.equal(calls.sounds,0);
+  w.document.hasFocus=()=>false;
+  speak(general,'Other','Guest','Private words');
+  await refresh();
+  assert.equal(calls.sounds,1);
+  assert.equal(calls.alerts.length,1);
+  assert.ok(!JSON.stringify(calls.alerts).includes('Private words'));
+  speak(general,'Other','Guest','More');
+  await refresh();
+  assert.equal(calls.sounds,1);
+  bell.click();
+  assert.equal(bell.getAttribute('aria-pressed'),'false');
+  assert.equal(w.localStorage.getItem('prestige.door.alerts.ABCD-2345-EFGH-6789'),'off');
+  w.Date.now=()=>Date.now()+30000;
+  speak(general,'Other','Guest','Muted');
+  await refresh();
+  assert.equal(calls.alerts.length,1);
+  bell.click();
+  await refresh();
+  assert.equal(calls.alerts.length,1);
+  speak(general,'Other','Guest','After unmute');
+  await refresh();
+  assert.equal(calls.alerts.length,2);
+  assert.equal(calls.requests,1);
+});
+
+test('Existing permission uses worker alerts without replaying room history',async t=>{
+  const alerts=[];
+  const {w,find,speak,select,refresh}=await openDoor(t,'Approved',w=>{
+    notificationBrowser(w,'granted');
+    Object.defineProperty(w.navigator,'serviceWorker',{value:{register:async()=>({
+      active:true,showNotification:async title=>alerts.push(title)
+    })}});
+  });
+  assert.equal(find('#alert-offer').hidden,true);
+  assert.equal(find('#door-bell').getAttribute('aria-pressed'),'true');
+  speak(meeting,'Teammate','Approved','Old');
+  await select(meeting);
+  assert.equal(alerts.length,0);
+  speak(meeting,'Teammate','Approved','New');
+  await refresh();
+  assert.equal(alerts.length,1);
+  Object.defineProperty(w.document,'hidden',{value:true});
+  const delays=[];
+  w.setTimeout=(fn,ms)=>delays.push(ms);
+  w.document.dispatchEvent(new w.Event('visibilitychange'));
+  assert.ok(delays.includes(15000));
+  find('#door-bell').click();
+  delays.length=0;
+  w.document.dispatchEvent(new w.Event('visibilitychange'));
+  assert.deepEqual(delays,[]);
+});
+
+test('Blocked notifications and sound-only Safari never request permission without consent',async t=>{
+  for (const mode of ['denied','unsupported']) {
+    let calls;
+    const {find,speak,refresh}=await openDoor(t,'Waiting',w=>{
+      calls=notificationBrowser(w,mode);
+      if (mode==='unsupported') delete w.Notification;
+    });
+    assert.equal(find('#alert-enable').textContent,'Use sound');
+    find('#alert-enable').click();
+    speak(general,'Other','Approved','Hello');
+    await refresh();
+    assert.equal(calls.requests,0);
+    assert.equal(calls.alerts.length,0);
+    assert.equal(calls.sounds,1);
+  }
 });

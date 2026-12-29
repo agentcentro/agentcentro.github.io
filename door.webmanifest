@@ -1,0 +1,9 @@
+{
+  "name": "Door by Prestige",
+  "short_name": "Door",
+  "start_url": "/door",
+  "display": "standalone",
+  "theme_color": "#0f0b1c",
+  "background_color": "#14121e",
+  "icons": [{"src": "/assets/prestige-hat.png", "type": "image/png"}]
+}

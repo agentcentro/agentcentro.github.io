@@ -94,6 +94,12 @@
   const calendar = new Intl.DateTimeFormat(undefined,{month:'long',day:'numeric',year:'numeric'});
   let topic = 'general';
   let token, request, timer, snapshot, player, historyData;
+  const alerts = window.createDoorNotifications(scheduleRead);
+  function scheduleRead() {
+    clearTimeout(timer);
+    if (request || (document.hidden && !alerts.enabled())) return;
+    timer = setTimeout(()=>update(),document.hidden ? 15000 : 3500);
+  }
   let online = new Set(), presenceTimeout;
 
   function markPresence(icon) {
@@ -262,6 +268,7 @@
   }
 
   function reset() {
+    alerts.reset();
     pauseSending(0);
     clearTimeout(timer);
     request?.abort();
@@ -672,6 +679,7 @@
       if (task!==request) return;
       if (data.topic!==topic || (topic==='meeting-corridor' && data.status!=='Approved')) throw Error();
       render(data,payload.op==='send');
+      alerts.receive(data,user.id);
       if (payload.op==='send') {
         if (data.retryAfter>0) pauseSending(data.retryAfter);
         if (draftText()===payload.text) input.value = '';
@@ -695,7 +703,7 @@
         request = null;
         setAccess();
         if (!task.poll) updateInput();
-        if (!document.hidden) timer = setTimeout(()=>update(),3500);
+        scheduleRead();
       }
     }
   }
@@ -785,7 +793,7 @@
   window.addEventListener('pagehide',reset);
   window.addEventListener('pageshow',event=>{ if (event.persisted) update(); });
   document.addEventListener('visibilitychange',()=>{
-    if (document.hidden) clearTimeout(timer);
+    if (document.hidden) scheduleRead();
     else update();
   });
   if (typeof BroadcastChannel==='function') {
