@@ -190,9 +190,23 @@ export function accountHandler(secret,rpc,roster) {
               q.emoji=data.emoji.replace('\uFE0F','');
               q.active=data.active;
             }
-          } else if (['guest','restore'].includes(data?.op) || (clan ? ['ban','remove'] : ['ban','reject','mute','unmute']).includes(data?.op)) {
+          } else if (['guest','restore'].includes(data?.op) || (clan ? ['ban','remove','role'] : ['ban','reject','mute','unmute']).includes(data?.op)) {
             if (typeof data.target!=='string' || !/^(?:[A-Z0-9]{4}-){3}[A-Z0-9]{4}$/.test(data.target)) return reply(400);
             q.target=data.target;
+            if (data.op==='role') {
+              const role=data.role;
+              q.role=null;
+              if (role!==null) {
+                if (typeof role?.name!=='string' || !/^[a-z][a-z0-9_-]{0,23}$/.test(role.name)) return reply(400);
+                q.role={name:role.name};
+                if (role.label!==undefined) {
+                  if (typeof role.label!=='string' || !role.label.trim() || [...role.label].length>20 ||
+                      /[\p{C}\p{Zl}\p{Zp}]/u.test(role.label) || !['heart','star','crown','diamond'].includes(role.icon)) return reply(400);
+                  q.role.label=role.label.trim();
+                  q.role.icon=role.icon;
+                }
+              }
+            }
           } else if (data?.op!==(clan?'list':'read')) return reply(400);
           q.op=data.op;
           q.roster=await roster();

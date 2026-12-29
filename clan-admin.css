@@ -33,6 +33,18 @@
 }
 #clan-admin span[data-status="Approved"] { background: #43dfa316; color: #83edbd; }
 #clan-admin span[data-status="Guest"] { background: #37373f; color: #eeeef5; }
+#clan-admin details { width: 100%; font-size: 14px; color: #e1d6ff; }
+#clan-admin summary { cursor: pointer; width: fit-content; }
+#clan-admin details form, #clan-admin fieldset:not([hidden]) {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+}
+#clan-admin details form { margin-top: 12px; }
+#clan-admin fieldset { padding: 0; border: 0; min-width: 0; }
+#clan-admin fieldset[hidden] { display: none; }
+#clan-admin :is(select,input) {
+  font: inherit; color: white; background: #231c35; border: 1px solid #d9bcff40;
+  padding: 10px; border-radius: 10px; max-width: 100%; min-width: 0;
+}
 #clan-admin button {
   border: 1px solid #d9bcff40;
   border-radius: 10px;

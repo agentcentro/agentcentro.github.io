@@ -581,8 +581,14 @@ test('One session keeps the oldest valid login and blocks PIN, password and invi
 test('Only Owner can assign and restore signed-in Guests, even with a roster approval',async t=>{
   const {db,roster,join,call}=await setup(t);
   await db.exec('reset role');
-  for (const file of fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql') && f>'202612270003_invites.sql').sort())
+  const hanah='ZV5V-WFSC-V2MD-9T4N';
+  for (const file of fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql') && f>'202612270003_invites.sql').sort()) {
+    if (file.endsWith('_special_roles.sql'))
+      await db.query("insert into prestige_account.accounts(id,username,verifier,is_guest) values($1,'Hanahxstreams','test',true)",[hanah]);
     await db.exec(fs.readFileSync('supabase/migrations/'+file,'utf8'));
+  }
+  assert.deepEqual((await db.query('select special_role,is_guest from prestige_account.accounts where id=$1',[hanah])).rows,
+    [{special_role:'hanah',is_guest:true}]);
   const admin=await join('Admin'), p=await join('Visitor');
   await db.query("insert into prestige_account.accounts(id,username,verifier) values($1,'Centroscape','test')",[owner]);
   await db.query('update prestige_account.sessions set id=$1 where id=$2',[owner,admin.id]);
@@ -603,6 +609,21 @@ test('Only Owner can assign and restore signed-in Guests, even with a roster app
   assert.equal((await change('restore','door',p)).status,403);
   const sent=await (await call(p.token,{op:'send',text:'hello'})).json();
   assert.equal(sent.messages[0].status,'Guest');
+  const assign=(role,user=admin)=>call(user.token,{op:'role',target:p.id,role},'clan');
+  assert.equal((await assign({name:'hanah'},p)).status,403);
+  assert.equal((await assign({name:'hanah'})).status,200);
+  const tagged=await (await call(p.token,{op:'read'})).json();
+  assert.deepEqual(tagged.specialRoles[tagged.messages[0].speaker],{label:'Mother',icon:'heart'});
+  assert.equal(tagged.status,'Guest');
+  assert.equal(tagged.moderator,false);
+  const custom={name:'friend',label:'Friend',icon:'star'};
+  const changed=await (await assign(custom)).json();
+  assert.equal(changed.members.find(m=>m.id===p.id).specialRole,'friend');
+  assert.ok(changed.roles.some(r=>r.name==='friend'));
+  assert.equal((await assign(custom)).status,409);
+  assert.equal((await assign({name:'bad',label:'Guest',icon:'invalid'})).status,400);
+  assert.equal((await assign(null)).status,200);
+  assert.equal((await (await call(p.token,{op:'read'})).json()).specialRoles,undefined);
   assert.equal(sent.moderator,false);
   for (const op of ['read','send'])
     assert.equal((await call(p.token,{op,topic:'meeting-corridor',text:'hello'})).status,403);

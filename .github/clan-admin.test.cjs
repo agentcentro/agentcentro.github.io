@@ -58,6 +58,45 @@ test('Only an owner session loads clan controls and the owner cannot be targeted
   assert.equal(panel.textContent,'');
 });
 
+test('Owner creates, reuses and clears cosmetic roles without changing Guest status',async t=>{
+  const {w,panel}=browser(t);
+  const roles=[{name:'hanah',label:'Mother',icon:'heart'}];
+  const member={...waiting,status:'Guest',specialRole:'hanah'};
+  const calls=[];
+  w.fetch=async(url,options)=>{
+    const body=JSON.parse(options.body);
+    if (body.op==='role') {
+      calls.push(body);
+      member.specialRole=body.role?.name || null;
+      if (body.role?.label) roles.push(body.role);
+    }
+    return Response.json({members:[member],roles});
+  };
+  await w.showClanAdmin(owner);
+  assert.match(panel.querySelector('summary').textContent,/♥ Mother/);
+  async function save(value) {
+    const form=panel.querySelector('form');
+    const select=form.querySelector('select');
+    select.value=value;
+    select.onchange();
+    if (value==='+') {
+      const [name,label]=form.querySelectorAll('input');
+      name.value='friend';
+      label.value='Friend';
+      form.querySelector('fieldset select').value='star';
+    }
+    assert.ok(form.checkValidity());
+    await form.onsubmit({preventDefault(){}});
+    assert.equal(panel.querySelector('[data-status]').textContent,'Guest');
+  }
+  await save('+');
+  assert.deepEqual(calls[0],{op:'role',target:member.id,role:{name:'friend',label:'Friend',icon:'star'}});
+  await save('hanah');
+  assert.deepEqual(calls[1].role,{name:'hanah'});
+  await save('');
+  assert.equal(calls[2].role,null);
+});
+
 test('Guest assignment and restoration keep the same player in Manage clan',async t=>{
   const {w,panel,calls}=browser(t);
   w.confirm=()=>true;

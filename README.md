@@ -1,5 +1,16 @@
 # agentcentro.github.io
 
+## Special chat roles
+
+Apply `supabase/migrations/202612280013_special_roles.sql` after the single-session
+migration, redeploy the accounts function, then publish the site. The migration
+assigns the existing account ending in 9T4N the white **♥ Mother** tag.
+
+As Owner, open **Account → Manage clan → Special role** under a player.
+Choose a saved role or **Create a new role…**. Enter a unique lowercase key,
+the visible label and an icon, then choose **Create and assign**. To restore
+the usual badge, save **No special role**. Tags never change room permissions.
+
 ## Approve a Prestige signup
 
 After the site and workflow are on main, sign in to GitHub as agentcentro.

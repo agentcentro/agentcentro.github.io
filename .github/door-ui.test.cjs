@@ -44,7 +44,7 @@ async function openDoor(t,status) {
       speak(topic,player.username,player.status,text);
       messages[topic].at(-1).mine=true;
     }
-    return Response.json({...player,topic,messages:messages[topic]});
+    return Response.json({...player,specialRoles:server.specialRoles,topic,messages:messages[topic]});
   };
   function type(text) {
     input.value=text;
@@ -267,6 +267,22 @@ test('Guest badges use the person icon and private chat stays locked',async t=>{
     assert.equal(find(area+' .Guest').textContent,'Guest');
     assert.equal(find(area+' .Guest use').getAttribute('href'),'#guest-user');
   }
+});
+
+test('Mother replaces the Guest tag without unlocking the private room',async t=>{
+  const {find,button,server,post,refresh}=await openDoor(t,'Guest');
+  await post('Hello');
+  server.specialRoles={self:{label:'Mother',icon:'heart'}};
+  await refresh();
+  for (const area of ['article','#door-user','#participants-list']) {
+    assert.equal(find(area+' .badge.sword-tag.Special').textContent,'Mother');
+    assert.equal(find(area+' .Special use').getAttribute('href'),'#tag-heart');
+    assert.equal(find(area+' .Guest'),null);
+  }
+  assert.equal(button(meeting).disabled,true);
+  server.specialRoles={};
+  await refresh();
+  assert.equal(find('article .Guest').textContent,'Guest');
 });
 
 test('Presence switches without a new post and fails offline',async t=>{

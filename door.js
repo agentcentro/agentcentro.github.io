@@ -319,14 +319,16 @@
   }
 
   function roleBadge(user) {
+    const special = user.specialRole;
     const guest = user.status==='Guest';
-    if (!guest && !user.isOwner && !user.isCoOwner) return element('span',user.status,'badge '+user.status);
-    const badge = guest ? element('span','Guest','badge sword-tag Guest') :
+    if (!special && !guest && !user.isOwner && !user.isCoOwner) return element('span',user.status,'badge '+user.status);
+    const badge = special ? element('span',special.label,'badge sword-tag Special') :
+      guest ? element('span','Guest','badge sword-tag Guest') :
       user.isOwner ? element('span','Owner','badge sword-tag Owner') :
       element('span','Co-owner','badge sword-tag CoOwner');
     const sword = document.createElementNS('http://www.w3.org/2000/svg','svg');
     const icon = document.createElementNS(sword.namespaceURI,'use');
-    icon.setAttribute('href',guest ? '#guest-user' : '#owner-sword');
+    icon.setAttribute('href',special ? '#tag-'+special.icon : guest ? '#guest-user' : '#owner-sword');
     sword.setAttribute('aria-hidden','true');
     sword.append(icon);
     badge.prepend(sword);
@@ -372,7 +374,7 @@
         item.title = '@'+user.username;
         item.style.setProperty('--hue',hue(user.username));
         item.append(avatar(user.username,custom?.avatar,user.speaker),element('strong',custom?.displayName || user.username));
-        if (user.isOwner || user.isCoOwner || status==='Guest') item.append(roleBadge(user));
+        if (user.specialRole || user.isOwner || user.isCoOwner || status==='Guest') item.append(roleBadge(user));
         if (user===player) item.append(element('small','You'));
         names.append(item);
       }
@@ -520,6 +522,9 @@
   }
 
   function render(data,sent) {
+    for (const user of [data,...data.messages]) {
+      user.specialRole = data.specialRoles?.[user.speaker];
+    }
     showPresence(data.online);
     reactions.sync(data);
     const available = new Set(data.messages.filter(m=>m.hasImage).map(m=>String(m.seq)));
@@ -536,12 +541,13 @@
     for (const [id,values] of Object.entries(data.profiles || {})) {
       if (visible.has(id)) profiles.set(id,values);
     }
-    if (player?.isOwner!==data.isOwner || player?.isCoOwner!==data.isCoOwner || player?.username!==data.username || player.status!==data.status || player.profileId!==data.profileId || !historyData) {
+    if (player?.specialRole?.label!==data.specialRole?.label || player?.specialRole?.icon!==data.specialRole?.icon ||
+        player?.isOwner!==data.isOwner || player?.isCoOwner!==data.isCoOwner || player?.username!==data.username || player.status!==data.status || player.profileId!==data.profileId || !historyData) {
       profile.replaceChildren(avatar(data.username,profiles.get(data.profileId)?.avatar,data.speaker),identity(data));
       profile.title = '@'+data.username+' · Edit Door profile';
       profile.hidden = false;
     }
-    player = {isOwner:data.isOwner,isCoOwner:data.isCoOwner,muted:data.muted,username:data.username,status:data.status,profileId:data.profileId,speaker:data.speaker};
+    player = {specialRole:data.specialRole,isOwner:data.isOwner,isCoOwner:data.isCoOwner,muted:data.muted,username:data.username,status:data.status,profileId:data.profileId,speaker:data.speaker};
     if (player.status!=='Approved') {
       drafts.delete('meeting-corridor');
       attachments.delete('meeting-corridor');
