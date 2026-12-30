@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="door.css?v=drop1">
+  <link rel="stylesheet" href="door.css?v=admin1">
   <link rel="stylesheet" href="door-links.css?v=chat4">
   <link rel="stylesheet" href="door-gifs.css?v=chat4">
   <link rel="stylesheet" href="door-profile.css?v=chat4">
@@ -25,8 +25,8 @@
   <script src="door-profile.js?v=roles1" defer></script>
   <script src="door-reactions.js?v=1" defer></script>
   <script src="door-notifications.js?v=1" defer></script>
-  <!-- Voice disabled. Keep the hidden controls for door-voice.js. -->
-  <script src="door.js?v=text1" defer></script>
+  <script src="door-voice.js?v=voice3" defer></script>
+  <script src="door.js?v=admin1" defer></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -242,6 +242,17 @@
         </div>
       </div>
     </form>
+  </dialog>
+  <dialog id="door-admin" aria-labelledby="admin-title">
+    <header>
+      <h2 id="admin-title">Admin panel</h2>
+      <button type="button" class="icon" aria-label="Close admin panel"><svg aria-hidden="true"><use href="#close"/></svg></button>
+    </header>
+    <div class="admin-setting">
+      <div><strong id="voice-label">Voice chat</strong><p>Meeting-corridor</p></div>
+      <button type="button" id="voice-switch" role="switch" aria-checked="false" aria-labelledby="voice-label" aria-describedby="admin-status">Off</button>
+    </div>
+    <p id="admin-status" role="status"></p>
   </dialog>
 </body>
 </html>

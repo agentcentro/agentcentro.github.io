@@ -19,7 +19,7 @@ async function setup(t) {
   const handler=accountHandler('test',async q=>{
     const rpc=({door:'prestige_door',voice:'prestige_voice',clan:'prestige_clan',presence:'prestige_presence',session:'prestige_session',redeem:'prestige_redeem'})[q.action] || 'prestige_account_request';
     return (await db.query('select public.'+rpc+'($1::jsonb) as value',[JSON.stringify(q)])).rows[0].value;
-  },async()=>roster,{voiceEnabled:true});
+  },async()=>roster);
   const call=(token,body,action='door')=>handler(new Request('https://example.com/'+action,{
     method:'POST',body:JSON.stringify(body),headers:{'x-account-session':token,'x-prestige-id':owner}
   }));
@@ -614,6 +614,7 @@ test('Only Owner can assign and restore signed-in Guests, even with a roster app
   const visitor=await join('TempVisitor');
   await db.query('update prestige_account.sessions set id=$1 where id=$2',[hanah,visitor.id]);
   const meeting={op:'read',topic:'meeting-corridor'};
+  await db.exec('update prestige_account.door_settings set voice_enabled=true');
   const voiceJoin=()=>call(visitor.token,{op:'join'},'voice');
   assert.equal((await voiceJoin()).status,200);
   const view=await (await call(visitor.token,{op:'read'})).json();
@@ -677,18 +678,6 @@ test('Only Owner can assign and restore signed-in Guests, even with a roster app
   assert.equal((await call(p.token,{op:'read'})).status,403);
 });
 
-test('Production defaults reject voice requests before accessing accounts or the database',async()=>{
-  const {accountHandler}=await import('../supabase/functions/accounts/handler.mjs');
-  const handler=accountHandler('test',assert.fail,assert.fail);
-  for (const op of ['join','poll','signal']) {
-    const response=await handler(new Request('https://example.com/voice',{
-      method:'POST',body:JSON.stringify({op,voiceEnabled:true})
-    }));
-    assert.equal(response.status,403);
-    assert.deepEqual(await response.json(),{code:'voice_disabled'});
-  }
-});
-
 test('Voice requires meeting access on every exchange and only delivers addressed audio signals',async t=>{
   const {db,roster,join,call}=await setup(t);
   await db.exec('reset role');
@@ -698,6 +687,17 @@ test('Voice requires meeting access on every exchange and only delivers addresse
   for(const user of [a,b,c,guest]) roster[user.id]=user.username;
   await db.query('update prestige_account.accounts set is_guest=true where id=$1',[guest.id]);
   await db.exec('set role service_role');
+  const toggle=(user,enabled)=>call(user.token,{op:'set_voice',enabled,isOwner:true});
+  assert.equal((await call(a.token,{op:'join',voiceEnabled:true},'voice')).status,403);
+  assert.equal((await toggle(a,true)).status,403);
+  assert.equal((await toggle(a,'true')).status,400);
+  await db.exec('reset role');
+  const admin=await join('Administrator');
+  await db.query("insert into prestige_account.accounts(id,username,verifier) values($1,'Centroscape','test')",[owner]);
+  await db.query('update prestige_account.sessions set id=$1 where id=$2',[owner,admin.id]);
+  await db.exec('set role service_role');
+  assert.equal((await (await toggle(admin,true)).json()).voiceEnabled,true);
+  assert.equal((await (await call(a.token,{op:'read'})).json()).voiceEnabled,true);
   const voice=(user,op,body={})=>call(user.token,{op,...body},'voice');
   const ok=async (user,op,body)=>{
     const response=await voice(user,op,body);
@@ -723,6 +723,11 @@ test('Voice requires meeting access on every exchange and only delivers addresse
   assert.equal((await poll(a)).peers.length,1);
   await ok(c,'leave',{call:c.call});
   assert.deepEqual((await poll(a)).peers,[]);
+  assert.equal((await (await toggle(admin,false)).json()).voiceEnabled,false);
+  assert.equal((await voice(a,'poll',{call:a.call,muted:false})).status,403);
+  assert.equal((await (await call(a.token,{op:'read'})).json()).voiceEnabled,false);
+  await db.exec('reset role');
+  assert.equal((await db.query('select * from prestige_account.voice_calls')).rows.length,0);
   await db.exec('reset role');
   assert.equal((await db.query('select * from prestige_account.voice_signals')).rows.length,0);
   await db.exec('set role anon');

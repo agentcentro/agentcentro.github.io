@@ -38,7 +38,8 @@ async function openDoor(t,status,configure=()=>{}) {
       return Response.json({code:'approval_required'},{status:403});
     }
     assert.ok([general,meeting].includes(topic));
-    const player={username:user.username,status:server.status,speaker:'self',online:server.online};
+    if(op==='set_voice' && server.owner) server.voiceEnabled=payload.enabled;
+    const player={isOwner:server.owner,voiceEnabled:server.voiceEnabled,username:user.username,status:server.status,speaker:'self',online:server.online};
     if(op==='send' && server.pause) return Response.json({retryAfter:server.pause},{status:429});
     if(op==='send') {
       speak(topic,player.username,player.status,text);
@@ -64,7 +65,7 @@ async function openDoor(t,status,configure=()=>{}) {
     await tick();
   }
   configure(w);
-  for (const script of ['door-profile','door-links','door-gifs','door-reactions','door-notifications','door']) w.eval(fs.readFileSync(script+'.js','utf8'));
+  for (const script of ['door-profile','door-links','door-gifs','door-reactions','door-notifications','door-voice','door']) w.eval(fs.readFileSync(script+'.js','utf8'));
   await tick();
   return {w,find,button,input,server,requests,type,post,select,refresh,speak};
 }
@@ -72,8 +73,7 @@ async function openDoor(t,status,configure=()=>{}) {
 test('Meeting voice stays connected across text channels until Leave in General',async t=>{
   const ops=[];
   const track={readyState:'live',stop(){this.readyState='ended';}};
-  const {find,select,post}=await openDoor(t,'Approved',w=>{
-    w.eval(fs.readFileSync('door-voice.js','utf8'));
+  const {find,select,post,server}=await openDoor(t,'Approved',w=>{
     w.RTCPeerConnection=class {};
     w.navigator.mediaDevices={getUserMedia:async()=>({
       getAudioTracks:()=>[track],getTracks:()=>[track]
@@ -85,6 +85,7 @@ test('Meeting voice stays connected across text channels until Leave in General'
       return Response.json({call:'abc',peers:[]});
     };
   });
+  server.voiceEnabled=true;
   await select(meeting);
   await find('#voice-join').onclick();
   find('#voice-mic').click();
@@ -566,4 +567,30 @@ test('The image picker accepts GIFs with missing MIME types and linked images us
   assert.ok(drop.defaultPrevented);
   assert.equal(find('#gif-draft img').src,'https://media.giphy.com/media/abcde/giphy.gif');
   assert.ok(!requests.some(r=>r.op==='send'));
+});
+test('Alt+Delete controls shared voice only for the owner',async t=>{
+  const {w,find,server,refresh,select}=await openDoor(t,'Approved');
+  const panel=find('#door-admin');
+  panel.showModal=()=>panel.open=true;
+  panel.close=()=>panel.open=false;
+  const shortcut=()=>w.document.dispatchEvent(new w.KeyboardEvent('keydown',{altKey:true,key:'Delete'}));
+  shortcut();
+  assert.equal(panel.open,false);
+  server.owner=true;
+  await select(meeting);
+  shortcut();
+  assert.ok(panel.open);
+  assert.equal(find('#voice-panel').hidden,true);
+  find('#voice-switch').click();
+  await tick();
+  assert.equal(server.voiceEnabled,true);
+  assert.equal(find('#voice-panel').hidden,false);
+  assert.equal(find('#voice-nav').hidden,false);
+  find('#voice-switch').click();
+  await tick();
+  assert.equal(server.voiceEnabled,false);
+  assert.equal(find('#voice-panel').hidden,true);
+  server.owner=false;
+  await refresh();
+  assert.equal(panel.open,false);
 });

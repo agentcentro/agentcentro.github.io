@@ -180,6 +180,28 @@
   let token, request, timer, snapshot, player, historyData;
   const alerts = window.createDoorNotifications(scheduleRead);
   const voice = window.createDoorVoice?.(avatar);
+  let voiceActive=false;
+  const admin=find('#door-admin');
+  const voiceSwitch=find('#voice-switch');
+  const adminStatus=find('#admin-status');
+  function syncAdmin() {
+    const enabled=historyData?.voiceEnabled===true;
+    voiceSwitch.setAttribute('aria-checked',String(enabled));
+    voiceSwitch.textContent=enabled?'On':'Off';
+    adminStatus.textContent=enabled ? 'Turning this off disconnects everyone in voice chat.' :
+      'Turn this on to let people with Meeting-corridor access join voice chat.';
+  }
+  admin.querySelector('button').onclick=()=>admin.close();
+  voiceSwitch.onclick=async()=>{
+    if (!historyData?.isOwner || voiceSwitch.disabled) return;
+    const enabled=historyData.voiceEnabled!==true;
+    voiceSwitch.disabled=true;
+    adminStatus.textContent='Saving…';
+    await update({op:'set_voice',enabled});
+    voiceSwitch.disabled=false;
+    if (historyData?.voiceEnabled!==enabled)
+      adminStatus.textContent='Couldn’t confirm the change. Try again.';
+  };
   function scheduleRead() {
     clearTimeout(timer);
     if (request || (document.hidden && !alerts.enabled())) return;
@@ -322,6 +344,7 @@
   }
 
   function select(next) {
+    if (admin.open) admin.close();
     voice?.selectTopic(next);
     topic = next;
     const privateRoom = topic==='meeting-corridor';
@@ -645,7 +668,9 @@
       profile.hidden = false;
     }
     player = {specialRole:data.specialRole,isOwner:data.isOwner,isCoOwner:data.isCoOwner,muted:data.muted,username:data.username,status:data.status,profileId:data.profileId,speaker:data.speaker};
-    voice?.access(player,topic,token,data.participants,profiles);
+    if (data.voiceEnabled===true) voice?.access(player,topic,token,data.participants,profiles);
+    else if (voiceActive) voice?.reset();
+    voiceActive=data.voiceEnabled===true;
     if (player.status!=='Approved') {
       drafts.delete('meeting-corridor');
       attachments.delete('meeting-corridor');
@@ -665,6 +690,10 @@
     const next = JSON.stringify([player,data.moderator,data.mutedPlayers,data.messages,data.participants,photos.size]);
     const follow = sent || !historyData || nearBottom();
     historyData = data;
+    if (admin.open) {
+      if (!data.isOwner) admin.close();
+      else syncAdmin();
+    }
     if (sent) setSearch(false);
     if (next!==snapshot) {
       snapshot = next;
@@ -865,6 +894,17 @@
     }
   });
   document.addEventListener('keydown',event=>{
+    if (event.altKey && !event.ctrlKey && !event.metaKey && event.key==='Delete' && historyData?.isOwner) {
+      event.preventDefault();
+      if (event.repeat) return;
+      if (admin.open) admin.close();
+      else if (!document.querySelector('dialog[open]')) {
+        syncAdmin();
+        admin.showModal();
+      }
+      return;
+    }
+    if (admin.open) return;
     if (event.key!=='Escape') return;
     if (!find('#shade').hidden) closeDrawer();
     else if (!picker.hidden) setPicker(false);
