@@ -370,8 +370,39 @@ test('Waiting text only, then Guest media without a reload',async t=>{
   assert.equal(requests.at(-1).text,'https://example.org');
 });
 
-test('Hanah keeps her Mother badge but cannot enter Meeting-corridor',async t=>{
+test('Hanahx can join voice from General without opening private text',async t=>{
+  const ops=[];
+  const track={readyState:'live',stop(){this.readyState='ended';}};
+  const {find,server,refresh,button,select}=await openDoor(t,'Approved',w=>{
+    w.RTCPeerConnection=class {};
+    w.navigator.mediaDevices={getUserMedia:async()=>({getAudioTracks:()=>[track],getTracks:()=>[track]})};
+    const chat=w.fetch;
+    w.fetch=async(url,opts)=>{
+      if (!url.endsWith('/voice')) return chat(url,opts);
+      ops.push(JSON.parse(opts.body).op);
+      return Response.json({call:'abc',peers:[]});
+    };
+  });
+  server.specialRoles={self:{label:'Mother',icon:'heart',section:'hanah',voiceFromGeneral:true}};
+  server.voiceEnabled=true;
+  await refresh();
+  assert.equal(button(meeting).disabled,true);
+  await select('rules');
+  find('#voice-room').click();
+  await tick();
+  assert.equal(find('#door-title').textContent,'@general');
+  assert.equal(find('#voice-panel').hidden,false);
+  await find('#voice-join').onclick();
+  assert.deepEqual(ops,['join']);
+  server.voiceEnabled=false;
+  await refresh();
+  assert.equal(track.readyState,'ended');
+  assert.equal(find('#voice-panel').hidden,true);
+});
+
+test('Other Hanah role holders cannot enter Meeting-corridor',async t=>{
   const {find,server,post,speak,button,select}=await openDoor(t,'Approved');
+  server.voiceEnabled=true;
   server.specialRoles={self:{label:'Mother',icon:'heart',section:'hanah'}};
   speak(general,'Other','Guest','hello');
   await post('hi');

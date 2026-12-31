@@ -330,22 +330,24 @@ window.createDoorVoice = function (avatar) {
   leave.onclick=()=>stop();
 
   function selectTopic(topic) {
-    inMeeting=topic==='meeting-corridor';
+    inMeeting=topic==='meeting-corridor' || (topic==='general' && self?.specialRole?.voiceFromGeneral===true);
     if (!inMeeting && !current) panel.hidden=true;
   }
   function reset() {
     token=null;
+    self=null;
+    inMeeting=false;
     people.clear();
     panel.hidden=find('nav').hidden=true;
     stop();
   }
   function access(player,topic,sessionToken,participants=[],profiles) {
     if (player.status!=='Approved') return reset();
+    self=player;
     selectTopic(topic);
     find('nav').hidden=false;
     if (!inMeeting && !current) return;
     token=sessionToken;
-    self=player;
     people.clear();
     for (const person of [...participants,player]) {
       if (person.speaker) people.set(person.speaker,profiles.get(person.profileId));

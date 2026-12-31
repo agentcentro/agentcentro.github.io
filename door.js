@@ -686,7 +686,9 @@ If a rule is broken. you will be banned from the clan permenantly
       profile.hidden = false;
     }
     player = {specialRole:data.specialRole,isOwner:data.isOwner,isCoOwner:data.isCoOwner,muted:data.muted,username:data.username,status:data.status,profileId:data.profileId,speaker:data.speaker};
-    if (data.voiceEnabled===true && canMeet(player)) voice?.access(player,topic,token,data.participants,profiles);
+    if (data.voiceEnabled===true && (canMeet(player) || player.specialRole?.voiceFromGeneral===true)) {
+      voice?.access(player,topic,token,data.participants,profiles);
+    }
     else if (voiceActive) voice?.reset();
     voiceActive=data.voiceEnabled===true;
     if (!canMeet(player)) {
@@ -873,7 +875,7 @@ If a rule is broken. you will be banned from the clan permenantly
   }
 
   if (voice) find('#voice-room').onclick = () => {
-    changeTopic('meeting-corridor');
+    changeTopic(player?.specialRole?.voiceFromGeneral ? 'general' : 'meeting-corridor');
     if (!find('#voice-panel').hidden) find('#voice-panel button:not([hidden])')?.focus();
   };
   profile.onclick = () => {

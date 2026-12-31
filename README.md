@@ -141,8 +141,10 @@ to the full page. New applicants sign in automatically. Anonymous visitors canno
   or Approved status.
 - **@Meeting-corridor** is restricted to approved members. Supabase checks
   the signed-in ID and username against the server's roster on every request.
-  The `hanah` role blocks both text and voice access even with roster approval.
+  The `hanah` role blocks private text even with roster approval. Only Hanahx
+  has a voice exception for this role. She joins from General when voice is enabled.
   Apply `202612290007_door_permissions.sql` after the voice switch migrations.
+  Then apply `202612290008_hanah_voice.sql`.
 
 After the clan migration, apply `202612280002_door_topics.sql` followed by
 `202612280003_door_profiles.sql`. Deploy the accounts function before
