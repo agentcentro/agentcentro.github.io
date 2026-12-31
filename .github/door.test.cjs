@@ -351,6 +351,24 @@ test('Images require valid files and room access without using daily review slot
   await db.exec('set role service_role');
   const a=await join('First'),b=await join('Second');
   const post={op:'send',image,text:'',topic:'meeting-corridor',approved:true};
+  const general={...post,topic:'general',status:'Guest'};
+  for(const payload of [general,...['hTTps://example.com','WWW.site.net','try discord.gg/test','x.youtu.be','https://localhost','127.0.0.1','site。com'].map(text=>({op:'send',text}))]) {
+    const blocked=await call(a.token,payload);
+    assert.equal(blocked.status,403);
+    assert.equal((await blocked.json()).code,'waiting_text_only');
+  }
+  assert.equal((await call(a.token,{op:'send',text:'score 1.25'})).status,200);
+  await db.exec('reset role');
+  await db.query('update prestige_account.accounts set is_guest=true where id=$1',[b.id]);
+  await db.exec('set role service_role');
+  const shared=await call(b.token,{...general,text:'https://example.org'});
+  assert.equal(shared.status,200);
+  const guestPhoto=(await shared.json()).messages.at(-1);
+  assert.ok(guestPhoto.hasImage);
+  assert.equal((await call(b.token,{op:'delete',seq:guestPhoto.seq})).status,200);
+  await db.exec('reset role');
+  await db.query('update prestige_account.accounts set is_guest=false where id=$1',[b.id]);
+  await db.exec('set role service_role');
   assert.equal((await call(a.token,post)).status,403);
   assert.equal((await call(a.token,{...post,image:'https://unsafe.example'})).status,400);
   assert.equal((await call(a.token,{op:'reserve_image'})).status,400);
@@ -616,14 +634,14 @@ test('Only Owner can assign and restore signed-in Guests, even with a roster app
   const meeting={op:'read',topic:'meeting-corridor'};
   await db.exec('update prestige_account.door_settings set voice_enabled=true');
   const voiceJoin=()=>call(visitor.token,{op:'join'},'voice');
-  assert.equal((await voiceJoin()).status,200);
+  assert.equal((await voiceJoin()).status,403);
   const view=await (await call(visitor.token,{op:'read'})).json();
   assert.deepEqual(view.specialRoles[view.speaker],{label:'Mother',icon:'heart',section:'hanah'});
   assert.equal(view.status,'Approved');
-  const privateView=await (await call(visitor.token,{...meeting,op:'send',text:'hi'})).json();
-  assert.equal(privateView.messages.at(-1).text,'hi');
-  assert.ok(privateView.participants.some(p=>p.speaker===view.speaker));
-  assert.deepEqual(privateView.specialRoles[view.speaker],view.specialRoles[view.speaker]);
+  assert.equal((await call(visitor.token,{...meeting,op:'send',text:'hi'})).status,403);
+  roster[hanah]='Hanahxstreams';
+  assert.equal((await call(visitor.token,meeting)).status,403);
+  assert.equal((await voiceJoin()).status,403);
   roster[hanah]=null;
   assert.equal((await call(visitor.token,meeting)).status,403);
   assert.equal((await voiceJoin()).status,403);
@@ -673,6 +691,13 @@ test('Only Owner can assign and restore signed-in Guests, even with a roster app
     assert.equal((await call(p.token,{op,topic:'meeting-corridor',text:'hello'})).status,403);
   assert.equal((await change('restore','clan')).status,200);
   assert.equal(await status(),'Approved');
+  assert.equal((await assign({name:'hanah'})).status,200);
+  assert.equal((await call(p.token,meeting)).status,403);
+  assert.equal((await call(p.token,{op:'join'},'voice')).status,403);
+  const room=await (await call(admin.token,meeting)).json();
+  assert.ok(!room.participants.some(u=>u.speaker===sent.speaker));
+  assert.equal((await assign(null)).status,200);
+  assert.equal((await call(p.token,meeting)).status,200);
   assert.equal((await change('ban')).status,200);
   assert.equal((await change('guest','clan')).status,404);
   assert.equal((await call(p.token,{op:'read'})).status,403);

@@ -350,7 +350,27 @@ test('Mother replaces the Guest tag without unlocking the private room',async t=
   assert.equal(find('article .Guest').textContent,'Guest');
 });
 
-test('Hanah keeps her Mother badge and can open Meeting-corridor text chat',async t=>{
+test('Waiting text only, then Guest media without a reload',async t=>{
+  const {find,server,post,requests,refresh}=await openDoor(t,'Waiting');
+  assert.equal(find('#add-image').hidden,true);
+  assert.equal(find('#gif-toggle').disabled,true);
+  for (const text of ['https://example.com','www.site.net','try discord.gg/test','youtu.be/abc']) {
+    await post(text);
+    assert.match(find('#image-notice').textContent,/text only/);
+  }
+  assert.ok(requests.every(r=>r.op==='read'));
+  await post('meet at 3.30');
+  assert.equal(requests.at(-1).op,'send');
+  server.status='Guest';
+  await refresh();
+  assert.equal(find('#add-image').hidden,false);
+  assert.equal(find('#gif-toggle').disabled,false);
+  assert.equal(find('#image-file').hidden,true);
+  await post('https://example.org');
+  assert.equal(requests.at(-1).text,'https://example.org');
+});
+
+test('Hanah keeps her Mother badge but cannot enter Meeting-corridor',async t=>{
   const {find,server,post,speak,button,select}=await openDoor(t,'Approved');
   server.specialRoles={self:{label:'Mother',icon:'heart',section:'hanah'}};
   speak(general,'Other','Guest','hello');
@@ -359,8 +379,9 @@ test('Hanah keeps her Mother badge and can open Meeting-corridor text chat',asyn
   assert.equal(find('.hanah-section + ul .Special').textContent,'Mother');
   assert.equal(find('#participants-list .Guest').textContent,'Guest');
   assert.equal(find('#participants-list').querySelectorAll('li').length,2);
-  assert.equal(button(meeting).disabled,false);
+  assert.equal(button(meeting).disabled,true);
   await select(meeting);
+  assert.equal(find('#door-title').textContent,'@general');
   assert.equal(find('#voice-panel').hidden,true);
 });
 

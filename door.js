@@ -56,6 +56,15 @@ If a rule is broken. you will be banned from the clan permenantly
   document.body.append(viewer);
   let preparation = 0, preparing = false;
   const dropHint = document.createElement('div');
+  const textOnlyNotice = 'Waiting members can send text only. Remove images, GIFs and links to send.';
+  function textOnly() { return player?.status==='Waiting'; }
+  function canMeet(user) {
+    return user?.status==='Approved' && user.specialRole?.section!=='hanah';
+  }
+  function containsLink(text) {
+    const clean = text.normalize('NFKC').replace(/[\u200b-\u200d\u2060\ufeff]/g,'').replace(/\u3002/g,'.');
+    return /https?:\/\/|ftp:\/\/|www\.|[\p{L}\d_-]+\.[a-z]{2,}\b|(?:\d{1,3}\.){3}\d{1,3}\b/iu.test(clean);
+  }
   dropHint.id='image-drop';
   dropHint.hidden=true;
   dropHint.textContent='Drop an image or GIF to attach';
@@ -65,6 +74,7 @@ If a rule is broken. you will be banned from the clan permenantly
     notice.textContent = message;
   }
   function attach(preview,link) {
+    if (textOnly()) return imageNotice(textOnlyNotice);
     attachments.set(topic,link ? {link,preview} : {preview,upload:true});
     showAttachment();
     updateInput();
@@ -80,6 +90,7 @@ If a rule is broken. you will be banned from the clan permenantly
   }
   async function prepareImage(file,url) {
     if ((!file && !url) || controls.hidden) return;
+    if (textOnly()) return imageNotice(textOnlyNotice);
     if (request && !request.poll) return imageNotice('Wait for the current message to finish, then try again.');
     const current = ++preparation;
     preparing=true;
@@ -144,7 +155,7 @@ If a rule is broken. you will be banned from the clan permenantly
     if (!canDrop(event.dataTransfer)) return;
     if (event.target===input && !Array.from(event.dataTransfer.types || []).some(t=>t!=='text/plain')) return;
     event.preventDefault();
-    const blocked=controls.hidden || document.querySelector('dialog[open]');
+    const blocked=controls.hidden || textOnly() || document.querySelector('dialog[open]');
     event.dataTransfer.dropEffect=blocked?'none':'copy';
     dropHint.hidden=!!blocked;
   }
@@ -309,10 +320,13 @@ If a rule is broken. you will be banned from the clan permenantly
     input.style.height = 'auto';
     input.style.height = Math.min(144,input.scrollHeight)+'px';
     const text = draftText();
+    const restricted = textOnly() && (attachments.has(topic) || containsLink(text));
+    if (restricted) imageNotice(textOnlyNotice);
+    else if (notice.textContent===textOnlyNotice) imageNotice('');
     const remaining = input.maxLength-text.length;
     find('#counter').hidden = remaining>50;
     find('#counter').textContent = remaining;
-    send.disabled = preparing || Date.now()<pauseUntil || (!text && !attachments.get(topic)?.upload) || remaining<0 || Boolean(request && !request.poll);
+    send.disabled = restricted || preparing || Date.now()<pauseUntil || (!text && !attachments.get(topic)?.upload) || remaining<0 || Boolean(request && !request.poll);
   }
 
   function setPicker(open) {
@@ -335,9 +349,9 @@ If a rule is broken. you will be banned from the clan permenantly
   function setAccess() {
     const busy = request && !request.poll;
     rules.disabled = general.disabled = !player || busy;
-    meeting.disabled = player?.status!=='Approved' || busy;
+    meeting.disabled = !canMeet(player) || busy;
     searchButton.disabled = topic==='rules' || !historyData;
-    meeting.title = player?.status==='Approved' ? 'Private clan chat' : 'Approved members only';
+    meeting.title = canMeet(player) ? 'Private clan chat' : 'This channel is unavailable for your role';
   }
 
   function select(next) {
@@ -401,7 +415,7 @@ If a rule is broken. you will be banned from the clan permenantly
   function changeTopic(next) {
     if (showNav) closeDrawer();
     if (next===topic || !player || (request && !request.poll)) return;
-    if (next==='meeting-corridor' && player.status!=='Approved') return;
+    if (next==='meeting-corridor' && !canMeet(player)) return;
     if (!controls.hidden) drafts.set(topic,input.value);
     request?.abort();
     request = null;
@@ -672,12 +686,25 @@ If a rule is broken. you will be banned from the clan permenantly
       profile.hidden = false;
     }
     player = {specialRole:data.specialRole,isOwner:data.isOwner,isCoOwner:data.isCoOwner,muted:data.muted,username:data.username,status:data.status,profileId:data.profileId,speaker:data.speaker};
-    if (data.voiceEnabled===true) voice?.access(player,topic,token,data.participants,profiles);
+    if (data.voiceEnabled===true && canMeet(player)) voice?.access(player,topic,token,data.participants,profiles);
     else if (voiceActive) voice?.reset();
     voiceActive=data.voiceEnabled===true;
-    if (player.status!=='Approved') {
+    if (!canMeet(player)) {
       drafts.delete('meeting-corridor');
       attachments.delete('meeting-corridor');
+    }
+    const mediaBlocked = textOnly();
+    if (find('#add-image').hidden!==mediaBlocked) {
+      fileInput.disabled = mediaBlocked;
+      for (const id of ['#add-image','#gif-toggle']) {
+        find(id).hidden = find(id).disabled = mediaBlocked;
+      }
+      if (mediaBlocked) {
+        gifs.close();
+        attachments.clear();
+        showAttachment();
+      }
+      updateInput();
     }
     if (topic!=='rules' && controls.hidden && !data.muted) {
       controls.hidden = false;
@@ -704,6 +731,10 @@ If a rule is broken. you will be banned from the clan permenantly
   }
 
   async function update(payload={op:'read'}) {
+    if (payload.op==='send' && textOnly() && (payload.image || containsLink(payload.text))) {
+      imageNotice(textOnlyNotice);
+      return;
+    }
     if (topic==='rules' && ['send','react','delete','delete_image'].includes(payload.op)) return;
     if (request) {
       if (payload.op==='read' || !request.poll) return;
@@ -746,6 +777,10 @@ If a rule is broken. you will be banned from the clan permenantly
       if ([401,403].includes(response.status)) {
         const reason = await response.json().catch(()=>null);
         if (task!==request) return;
+        if (reason?.code==='waiting_text_only') {
+          imageNotice(textOnlyNotice);
+          return;
+        }
         if (reason?.code==='not_author') {
           note.textContent = 'You can only delete your own messages.';
           return;

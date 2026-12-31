@@ -137,8 +137,12 @@ Open `/door` from Join Clan or Account. Old `/join#door` links redirect
 to the full page. New applicants sign in automatically. Anonymous visitors cannot enter.
 
 - **@general** includes the original chat. Waiting, Guest and Approved players can use it.
+  Waiting players can send text and react. Images, GIFs and links require Guest
+  or Approved status.
 - **@Meeting-corridor** is restricted to approved members. Supabase checks
   the signed-in ID and username against the server's roster on every request.
+  The `hanah` role blocks both text and voice access even with roster approval.
+  Apply `202612290007_door_permissions.sql` after the voice switch migrations.
 
 After the clan migration, apply `202612280002_door_topics.sql` followed by
 `202612280003_door_profiles.sql`. Deploy the accounts function before
