@@ -199,27 +199,6 @@ If a rule is broken. you will be banned from the clan permenantly
   const alerts = window.createDoorNotifications(scheduleRead);
   const voice = window.createDoorVoice?.(avatar);
   let voiceActive=false;
-  const admin=find('#door-admin');
-  const voiceSwitch=find('#voice-switch');
-  const adminStatus=find('#admin-status');
-  function syncAdmin() {
-    const enabled=historyData?.voiceEnabled===true;
-    voiceSwitch.setAttribute('aria-checked',String(enabled));
-    voiceSwitch.textContent=enabled?'On':'Off';
-    adminStatus.textContent=enabled ? 'Turning this off disconnects everyone in voice chat.' :
-      'Turn this on to let people with Meeting-corridor access join voice chat.';
-  }
-  admin.querySelector('button').onclick=()=>admin.close();
-  voiceSwitch.onclick=async()=>{
-    if (!historyData?.isOwner || voiceSwitch.disabled) return;
-    const enabled=historyData.voiceEnabled!==true;
-    voiceSwitch.disabled=true;
-    adminStatus.textContent='Saving…';
-    await update({op:'set_voice',enabled});
-    voiceSwitch.disabled=false;
-    if (historyData?.voiceEnabled!==enabled)
-      adminStatus.textContent='Couldn’t confirm the change. Try again.';
-  };
   function scheduleRead() {
     clearTimeout(timer);
     if (request || (document.hidden && !alerts.enabled())) return;
@@ -362,7 +341,6 @@ If a rule is broken. you will be banned from the clan permenantly
   }
 
   function select(next) {
-    if (admin.open) admin.close();
     voice?.selectTopic(next);
     topic = next;
     const privateRoom = topic==='meeting-corridor';
@@ -716,10 +694,6 @@ If a rule is broken. you will be banned from the clan permenantly
     const next = JSON.stringify([player,data.moderator,data.mutedPlayers,data.messages,data.participants,photos.size]);
     const follow = sent || !historyData || nearBottom();
     historyData = data;
-    if (admin.open) {
-      if (!data.isOwner) admin.close();
-      else syncAdmin();
-    }
     if (sent) setSearch(false);
     if (next!==snapshot) {
       snapshot = next;
@@ -842,7 +816,8 @@ If a rule is broken. you will be banned from the clan permenantly
         drafts.delete(topic);
       }
       connection('Connected');
-      note.textContent = '';
+      note.textContent = payload.op==='set_voice'
+        ? (data.voiceEnabled ? 'Voice chat is on.' : 'Voice chat is off.') : '';
       if (payload.op==='profile') return {saved:true};
     } catch {
       if (task===request) {
@@ -923,17 +898,14 @@ If a rule is broken. you will be banned from the clan permenantly
     }
   });
   document.addEventListener('keydown',event=>{
-    if (event.altKey && !event.ctrlKey && !event.metaKey && event.key==='Delete' && historyData?.isOwner) {
+    if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
+        event.key==='Delete' && historyData?.isOwner && !document.querySelector('dialog[open]')) {
       event.preventDefault();
-      if (event.repeat) return;
-      if (admin.open) admin.close();
-      else if (!document.querySelector('dialog[open]')) {
-        syncAdmin();
-        admin.showModal();
-      }
+      if (event.repeat || (request && !request.poll)) return;
+      note.textContent='Updating voice chat…';
+      update({op:'set_voice',enabled:!voiceActive});
       return;
     }
-    if (admin.open) return;
     if (event.key!=='Escape') return;
     if (!find('#shade').hidden) closeDrawer();
     else if (!picker.hidden) setPicker(false);
