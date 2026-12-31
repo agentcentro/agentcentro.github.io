@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="door.css?v=admin1">
+  <link rel="stylesheet" href="door.css?v=rules1">
   <link rel="stylesheet" href="door-links.css?v=chat4">
   <link rel="stylesheet" href="door-gifs.css?v=chat4">
   <link rel="stylesheet" href="door-profile.css?v=chat4">
@@ -26,7 +26,7 @@
   <script src="door-reactions.js?v=1" defer></script>
   <script src="door-notifications.js?v=1" defer></script>
   <script src="door-voice.js?v=voice3" defer></script>
-  <script src="door.js?v=admin1" defer></script>
+  <script src="door.js?v=rules1" defer></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -94,6 +94,7 @@
         </button>
         <div id="topics">
           <button data-topic="general" aria-current="true" disabled>@general</button>
+          <button data-topic="rules" disabled>@rules</button>
           <button data-topic="meeting-corridor" aria-describedby="meeting-info" disabled>
             @Meeting-corridor<svg aria-hidden="true"><use href="#lock"/></svg>
           </button>
@@ -161,6 +162,10 @@
         <button type="button" id="alert-dismiss">No thanks</button>
       </section>
       <p id="alert-feedback" role="status" hidden></p>
+      <section id="door-rules" aria-labelledby="door-title" tabindex="0" hidden>
+        <h2>@rules</h2>
+        <div id="rules-copy"></div>
+      </section>
       <div class="conversation">
         <div id="door-feed" role="log" aria-labelledby="door-title" tabindex="0"></div>
         <div id="empty">

@@ -70,6 +70,32 @@ async function openDoor(t,status,configure=()=>{}) {
   return {w,find,button,input,server,requests,type,post,select,refresh,speak};
 }
 
+test('Rules are read-only, keep drafts and never request a private room',async t=>{
+  for (const status of ['Waiting','Guest','Approved']) {
+    const {find,button,select,refresh,requests,type,input,server}=await openDoor(t,status);
+    type('unsent');
+    await select('rules');
+    await refresh();
+    assert.equal(find('#door-rules').hidden,false);
+    assert.equal(find('#rules-copy').querySelectorAll('p').length,6);
+    assert.equal(find('#rules-copy .consequence').textContent,"If a rule is broken. you will be banned from the clan permenantly\n(if its harassment then you will be penalized by mute)");
+    assert.equal(find('#door-controls').hidden,true);
+    assert.equal(find('.conversation').hidden,true);
+    assert.equal(find('#search-toggle').hidden,true);
+    assert.equal(button('rules').getAttribute('aria-current'),'true');
+    assert.ok(requests.every(r=>r.op==='read' && r.topic===general));
+    await select(general);
+    assert.equal(input.value,'unsent');
+    assert.equal(find('#door-rules').hidden,true);
+    assert.equal(find('#door-controls').hidden,false);
+    await select('rules');
+    server.blocked=true;
+    await refresh();
+    assert.equal(find('#door-rules').hidden,true);
+    assert.equal(button('rules').disabled,true);
+  }
+});
+
 test('Meeting voice stays connected across text channels until Leave in General',async t=>{
   const ops=[];
   const track={readyState:'live',stop(){this.readyState='ended';}};

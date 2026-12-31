@@ -218,6 +218,18 @@ h1 { flex: none; font-size: 17px; font-weight: 700; letter-spacing: -.35px; }
   display: flex; flex-direction: column; min-width: 0; min-height: 0;
   background: #1816234d;
 }
+#door-rules {
+  flex: 1; min-height: 0; overflow-y: auto; padding: clamp(22px,4vw,54px) var(--gutter);
+  scrollbar-color: #cdc3fe40 transparent; scrollbar-width: thin;
+}
+#door-rules h2 { margin: 0 0 20px; font-size: 26px; letter-spacing: -.6px; }
+#rules-copy { max-width: 760px; line-height: 1.65; }
+#rules-copy p { margin: 0; padding: 12px 0 12px 1.55em; text-indent: -1.55em; border-bottom: 1px solid var(--line); }
+#rules-copy p::first-letter { color: var(--accent); font-weight: 700; }
+#rules-copy .consequence {
+  margin-top: 24px; padding: 14px 18px; border-left: 3px solid var(--accent);
+  border-radius: 4px 10px 10px 4px; background: #b48aff10; white-space: pre-line;
+}
 .conversation { position: relative; flex: 1; min-height: 0; }
 #door-feed {
   height: 100%; overflow-y: auto; overscroll-behavior: contain;

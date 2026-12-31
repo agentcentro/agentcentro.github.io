@@ -11,6 +11,24 @@
   const searchButton = find('#search-toggle');
   const emoji = find('#emoji');
   const picker = find('#emoji-list');
+  const rules = find('[data-topic="rules"]');
+  const rulesPanel = find('#door-rules');
+  const rulesText = `1. Do not harass anyone within the clan or outside the clan
+2. Nsfw is not tolerated. Do not post nsfw or any references towards it
+3. Do not impersonate other members.
+4. Do not make any inappropriate jokes towards people or their life issues if they have any
+5. Dont waste our time,
+6. Do not dox any participants in the clan (as one of the members here had experienced it)
+
+
+
+
+
+If a rule is broken. you will be banned from the clan permenantly
+(if its harassment then you will be penalized by mute)`;
+  const [numbered,consequence] = rulesText.split(/\n{2,}/);
+  for (const line of numbered.split('\n')) find('#rules-copy').append(element('p',line));
+  find('#rules-copy').append(element('div',consequence,'consequence'));
   const general = find('[data-topic="general"]');
   const meeting = find('[data-topic="meeting-corridor"]');
   const sidebar = find('#sidebar');
@@ -337,9 +355,9 @@
 
   function setAccess() {
     const busy = request && !request.poll;
-    general.disabled = !player || busy;
+    rules.disabled = general.disabled = !player || busy;
     meeting.disabled = player?.status!=='Approved' || busy;
-    searchButton.disabled = !historyData;
+    searchButton.disabled = topic==='rules' || !historyData;
     meeting.title = player?.status==='Approved' ? 'Private clan chat' : 'Approved members only';
   }
 
@@ -348,13 +366,20 @@
     voice?.selectTopic(next);
     topic = next;
     const privateRoom = topic==='meeting-corridor';
-    const label = privateRoom ? '@Meeting-corridor' : '@general';
-    for (const button of [general,meeting]) {
+    const reading = topic==='rules';
+    rulesPanel.hidden = !reading;
+    find('.conversation').hidden = reading;
+    if (reading) {
+      rulesPanel.scrollTop = 0;
+      alerts.reset();
+    }
+    const label = reading ? '@rules' : privateRoom ? '@Meeting-corridor' : '@general';
+    for (const button of [general,rules,meeting]) {
       button.setAttribute('aria-current',String(button.dataset.topic===topic));
     }
     find('#door-title').textContent = label;
     document.title = label+' · Door | Prestige';
-    find('#door-description').textContent = privateRoom ? 'Approved members only' : 'Open to all signed-in players';
+    find('#door-description').textContent = reading ? 'Read only' : privateRoom ? 'Approved members only' : 'Open to all signed-in players';
     input.placeholder = 'Message '+label;
     input.setAttribute('aria-label',input.placeholder);
     input.value = '';
@@ -367,6 +392,7 @@
     if (viewer.open) viewer.close();
     showAttachment();
     setSearch(false);
+    searchButton.hidden = reading;
     setPicker(false);
     feed.replaceChildren();
     find('#participants-list').replaceChildren();
@@ -675,7 +701,7 @@
       drafts.delete('meeting-corridor');
       attachments.delete('meeting-corridor');
     }
-    if (controls.hidden && !data.muted) {
+    if (topic!=='rules' && controls.hidden && !data.muted) {
       controls.hidden = false;
       input.value = drafts.get(topic) || '';
       updateInput();
@@ -686,7 +712,7 @@
       setPicker(false);
       controls.hidden = true;
     }
-    find('#mute-notice').hidden = !data.muted;
+    find('#mute-notice').hidden = topic==='rules' || !data.muted;
     const next = JSON.stringify([player,data.moderator,data.mutedPlayers,data.messages,data.participants,photos.size]);
     const follow = sent || !historyData || nearBottom();
     historyData = data;
@@ -699,11 +725,12 @@
       snapshot = next;
       renderParticipants();
       panels();
-      renderFeed(follow);
+      if (topic!=='rules') renderFeed(follow);
     }
   }
 
   async function update(payload={op:'read'}) {
+    if (topic==='rules' && ['send','react','delete','delete_image'].includes(payload.op)) return;
     if (request) {
       if (payload.op==='read' || !request.poll) return;
       request.abort();
@@ -728,7 +755,8 @@
         return;
       }
       token = user.token;
-      const body = {...payload,topic};
+      // Rules are static. Keep session and participant checks on the public room.
+      const body = {...payload,topic:topic==='rules' ? 'general' : topic};
       if (photos.size && (task.poll || payload.op==='react')) body.knownImages = [...photos.keys()];
       if (profiles.size) {
         const known=[...profiles.keys()].slice(0,61);
@@ -803,9 +831,9 @@
       if (!response.ok) throw Error();
       const data = await response.json();
       if (task!==request) return;
-      if (data.topic!==topic || (topic==='meeting-corridor' && data.status!=='Approved')) throw Error();
+      if (data.topic!==body.topic || (topic==='meeting-corridor' && data.status!=='Approved')) throw Error();
       render(data,payload.op==='send');
-      alerts.receive(data,user.id);
+      if (topic!=='rules') alerts.receive(data,user.id);
       if (payload.op==='send') {
         if (data.retryAfter>0) pauseSending(data.retryAfter);
         if (draftText()===payload.text) input.value = '';
@@ -867,6 +895,7 @@
   find('#close-participants').onclick = find('#close-sidebar').onclick = find('#shade').onclick = closeDrawer;
   for (const media of [mobile,overlay]) media?.addEventListener('change',resizePanels);
   panels();
+  rules.onclick = () => changeTopic('rules');
   general.onclick = () => changeTopic('general');
   meeting.onclick = () => changeTopic('meeting-corridor');
   find('#latest').onclick = jump;
